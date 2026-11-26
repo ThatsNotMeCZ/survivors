@@ -1077,6 +1077,31 @@ func _suite_07_vessels_draft_portals(cat: Catalog) -> bool:
 	ok = _check(not demo_p.is_empty(), "Suite 7: demo_mode spawns demo-seal portal on Stage 2") and ok
 	SimLoop._activate_portal(w_demo, demo_p)
 	ok = _check(w_demo.demo_completed and w_demo.won, "Suite 7: demo-seal portal sets demo_completed = true") and ok
+
+	var w_gate: SimWorld = SimWorld.create(cat, "runner", [], [], 0x7010)
+	w_gate.boss_defeated = true
+	SimLoop.open_stage_portals(w_gate)
+	ok = _check(not w_gate.portals.is_empty(), "Suite 7: portal opens after boss for interact test") and ok
+	if not w_gate.portals.is_empty():
+		var gate_p: Dictionary = w_gate.portals[0]
+		var stage_before: String = w_gate.stage_id
+		w_gate.player.x = float(gate_p.get("x", 0.0))
+		w_gate.player.y = float(gate_p.get("y", 0.0))
+		w_gate.interact_pressed = false
+		SimLoop.step(w_gate, 2.0)
+		ok = _check(w_gate.stage_id == stage_before, "Suite 7: standing in portal does not activate") and ok
+		w_gate.interact_pressed = true
+		SimLoop.step(w_gate, 0.016)
+		ok = _check(w_gate.stage_id != stage_before, "Suite 7: interact activates portal") and ok
+
+	var w_die: SimWorld = SimWorld.create(cat, "runner", [], [], 0x7011)
+	w_die.player.hp = 0.0
+	SimLoop.step(w_die, 0.016)
+	ok = _check(w_die.phase == &"play" and w_die.dying, "Suite 7: HP 0 starts death linger in play") and ok
+	SimLoop.step(w_die, 1.0)
+	ok = _check(w_die.phase == &"play", "Suite 7: death linger still play after 1s") and ok
+	SimLoop.step(w_die, 1.1)
+	ok = _check(w_die.phase == &"defeat", "Suite 7: death linger opens defeat after 2s") and ok
 	return ok
 
 
@@ -1238,11 +1263,12 @@ func _suite_09_shaders_and_assets() -> bool:
 		"env/env-conduit-mask.png": Vector2i(32, 48),
 		"env/env-vent-grate.png": Vector2i(32, 32),
 		"env/mercury-geode.png": Vector2i(96, 32),
-		"env/obelisk-blood.png": Vector2i(32, 48),
-		"env/obelisk-essence.png": Vector2i(32, 48),
-		"env/obelisk-mask.png": Vector2i(32, 48),
-		"env/obelisk-reliquary.png": Vector2i(32, 48),
+		"env/obelisk-blood.png": Vector2i(64, 96),
+		"env/obelisk-essence.png": Vector2i(64, 96),
+		"env/obelisk-mask.png": Vector2i(64, 96),
+		"env/obelisk-reliquary.png": Vector2i(64, 96),
 		"pickups/essence-crystal.png": Vector2i(16, 16),
+		"pickups/treatise-scroll.png": Vector2i(16, 16),
 		"pickups/xp-cluster-gold.png": Vector2i(20, 20),
 		"pickups/xp-drop-medium.png": Vector2i(16, 16),
 		"pickups/xp-drop-small.png": Vector2i(12, 12),
@@ -1286,8 +1312,8 @@ func _suite_09_shaders_and_assets() -> bool:
 					off_count += 1
 		ok = _check(off_count == 0, "Suite 9: %s all pixels in resurrect-64 + #000000 (off=%d)" % [rel, off_count]) and ok
 
-	# 3. Check flagellant.json & astromancer.json anims
-	for ent_id: String in ["flagellant", "astromancer"]:
+	# 3. Check vessel JSON anims (runner, penitent, flagellant, astromancer) + dead frame not rotated idle
+	for ent_id: String in ["runner", "penitent", "flagellant", "astromancer"]:
 		var jpath: String = "res://assets/sprites/entities/%s.json" % ent_id
 		var jf: FileAccess = FileAccess.open(jpath, FileAccess.READ)
 		if not _check(jf != null, "Suite 9: open %s" % jpath):
@@ -1298,8 +1324,36 @@ func _suite_09_shaders_and_assets() -> bool:
 		if typeof(parsed) == TYPE_DICTIONARY:
 			var jd: Dictionary = parsed
 			var anims: Dictionary = DictUtil.d(jd, "anims")
-			ok = _check(int(jd.get("frameWidth", 0)) == 32 and int(jd.get("frameHeight", 0)) == 32, "Suite 9: %s frame size 32x32" % ent_id) and ok
-			ok = _check(anims.has("walk") and anims.has("idle") and anims.has("attack"), "Suite 9: %s has walk/idle/attack anims" % ent_id) and ok
+			var fw: int = int(jd.get("frameWidth", 0))
+			var fh: int = int(jd.get("frameHeight", 0))
+			if ent_id == "flagellant" or ent_id == "astromancer":
+				ok = _check(fw == 32 and fh == 32, "Suite 9: %s frame size 32x32" % ent_id) and ok
+				ok = _check(anims.has("walk") and anims.has("idle") and anims.has("attack") and anims.has("dead"), "Suite 9: %s has walk/idle/attack/dead anims" % ent_id) and ok
+			else:
+				ok = _check(fw == 48 and fh == 48, "Suite 9: %s frame size 48x48" % ent_id) and ok
+				ok = _check(anims.has("walk") and anims.has("idle") and anims.has("dead"), "Suite 9: %s has walk/idle/dead anims" % ent_id) and ok
+			var p_abs: String = ProjectSettings.globalize_path("res://assets/sprites/entities/%s.png" % ent_id)
+			var e_img: Image = Image.load_from_file(p_abs)
+			if _check(e_img != null and not e_img.is_empty(), "Suite 9: load entity PNG %s" % ent_id):
+				var idle_frames: Array = DictUtil.a(DictUtil.d(anims, "idle"), "frames")
+				var dead_frames: Array = DictUtil.a(DictUtil.d(anims, "dead"), "frames")
+				var f_idle: int = int(idle_frames[0]) if not idle_frames.is_empty() else 0
+				var f_dead: int = int(dead_frames[0]) if not dead_frames.is_empty() else 0
+				var idle_px: int = 0
+				var dead_px: int = 0
+				var rot_matches: int = 0
+				for y: int in fh:
+					for x: int in fw:
+						var ci: Color = e_img.get_pixel(f_idle * fw + x, y)
+						var cd: Color = e_img.get_pixel(f_dead * fw + x, y)
+						if ci.a8 > 0:
+							idle_px += 1
+						if cd.a8 > 0:
+							dead_px += 1
+						var cr: Color = e_img.get_pixel(f_idle * fw + y, fw - 1 - x)
+						if cd.a8 > 0 and cd == cr:
+							rot_matches += 1
+				ok = _check(dead_px > 50 and rot_matches < int(float(dead_px) * 0.65), "Suite 9: %s dead frame is authored corpse still (not rotated idle)" % ent_id) and ok
 	return ok
 
 
