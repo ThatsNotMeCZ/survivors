@@ -29,8 +29,10 @@ On existing entity / item / fx art, do not use `fill_area`, large `draw_rect`, g
 
 ## MCP defaults
 
-1. `open_project` the existing `tools/pixelorama/{id}.pxo` when it exists.
-2. `switch_palette` to Resurrect 64.
-3. Study a sibling frame (`capture_canvas_image` + `get_region`) before designing new art.
-4. Patch with `draw_pixels_fast` stride 3 `[x, y, '#hex', ...]`.
-5. `capture_canvas_image` to verify against the sibling: if it looks flat, geometric, or out of style, **iterate and fix** before `save_project` / `export_image`.
+Batch all generation and edits — never draw layer-by-layer or frame-by-frame via sequential MCP calls.
+
+1. `open_project` `tools/pixelorama/{id}.pxo` when it exists, and `switch_palette` to Resurrect 64.
+2. Study 1–2 sibling frames (`capture_canvas_image` + tight `get_region`) before new art.
+3. **Bulk / sheets / new art:** Write a local Python + Pillow script (enforcing Resurrect 64 + `#000000` and cluster noise) → `import_image` / `import_spritesheet`, **or** one `eval_gdscript` returning `Image`/`PackedByteArray`.
+4. **Tight patch:** Flush the whole edit in **one** `draw_pixels_fast` stride-3 call `[x, y, '#hex', ...]`.
+5. **Final QA:** `capture_canvas_image` once to verify against siblings, then `save_project` / `export_image`.

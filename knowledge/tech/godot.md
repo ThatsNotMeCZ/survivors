@@ -2,7 +2,7 @@
 
 **Default implementation target** ([clients.md](clients.md)). Unspecified change prompts land here. Do not also edit `web/` unless the prompt names web / Phaser / itch / both.
 
-Godot **4.7** + **typed GDScript**. Agent-first: sim and loaders are code. Packed scenes are authored through the **editor** (Godot MCP bridge), never as text.
+Godot **4.7** + **typed GDScript**. Agent-first: sim, loaders, scenes (`.tscn`), and resources (`.tres`) are edited directly as text or generated via a one-shot `EditorScript` / `godot --headless --script`. Reserve MCP (`godot-mcp-pro`) for live editor/game state, console/debugger errors, and viewport screenshots ([mcp.md](mcp.md)).
 
 itch HTML5 stays Phaser ([clients.md](clients.md)). Godot can export to web; that is not a ship path. Do not add a Godot HTML5 export preset.
 
@@ -59,35 +59,29 @@ Do not instance `main_menu.tscn` / `hall.tscn` / `desk.tscn` / `archives.tscn` u
 
 | Write | Do not write |
 |---|---|
-| `.gd` (typed) via Cursor file tools | `.tscn` as text (Write / StrReplace) |
-| `project.godot` (INI, after it exists) | `.godot/` cache |
-| `.tres`, catalog JSON copies, `locale/*.csv` | hardcoded player-facing strings |
-| `export_presets.cfg` (no secrets) | `.cs`, `.csproj`, `.sln`, `.godot/export_credentials.cfg` |
+| `.gd` (typed), `.tscn`, `.tres`, `project.godot` via file tools or one-shot `EditorScript` | invented `uid://` hashes (copy from siblings or let headless Godot resolve) |
+| `locale/*.csv`, catalog JSON copies, `export_presets.cfg` (no secrets) | `.godot/` cache, hardcoded player-facing strings, `.cs`, `.csproj`, `.sln`, `.godot/export_credentials.cfg` |
 
-Scenes: MCP `create_scene` / `add_node` / `save_scene` / `attach_script` / `update_property`. Godot writes valid `uid://` and `ExtResource`. Do not invent a `.tscn` by hand.
+Scenes and resources: edit `.tscn`/`.tres` directly for clean changes, or run one `EditorScript` / `godot --headless --path Godot/hermetic-rifts -s res://src/tools/_batch_<name>.gd` for bulk node/resource generation (remove temporary scripts after). Never loop `add_node` / `update_property` over MCP.
 
-`.gd` scripts live under `src/` or next to a scene under `scenes/`. Prefer Cursor file tools for script bodies (types). MCP `create_script` / `edit_script` only for `res://src/**` or `res://scenes/**`.
+`.gd` scripts live under `src/` or next to a scene under `scenes/`. Always use Cursor file tools for `.gd` bodies — do not use MCP `create_script` / `edit_script`.
 
-Register autoload `App` (`src/app.gd`) via MCP `add_autoload`. Persistence is `user://records.v1.json` and `user://settings.v1.json` (`windowMode`, `screenIndex`, `resolutionW`/`H`, `vsync`, `maxFps` plus audio / shake / VFX). Native display lives in `src/data/display_settings.gd`, not a browser API.
+Register autoload `App` (`src/app.gd`) in `project.godot` or one `add_autoload` call. Persistence is `user://records.v1.json` and `user://settings.v1.json` (`windowMode`, `screenIndex`, `resolutionW`/`H`, `vsync`, `maxFps` plus audio / shake / VFX). Native display lives in `src/data/display_settings.gd`, not a browser API.
 
 Default renderer: **Compatibility** (2D, Steam Deck, later mobile). Viewport 1920×1080. Texture filter **Nearest**. Stretch: `canvas_items` / `expand` / `fractional` (UI oversamples glyphs at window size). World lives in `WorldHost` (`SubViewportContainer`, nearest fill, mouse STOP so aim maps into the SubViewport) → `WorldViewport` 1920×1080 with pixel snap; Overlay is a CanvasLayer sibling so text is not baked into the world framebuffer. Overlay root `MOUSE_FILTER_IGNORE` lets empty chrome pass clicks through.
 
 ## Godot MCP bridge
 
-Cursor talks to [tools/godot-mcp-bridge](../../tools/godot-mcp-bridge) (stdio). That process listens on `ws://127.0.0.1:6505`. The vendor plugin ([tools/godot-mcp-pro](../../tools/godot-mcp-pro)) is a **WebSocket client** and connects by itself. Config: `.cursor/mcp.json`. Hard rule: `.cursor/rules/godot-mcp.mdc`. Pixelorama art MCP is a separate stdio server on `http://127.0.0.1:7373` ([pixelorama-mcp.md](pixelorama-mcp.md)).
+Cursor talks to [tools/godot-mcp-bridge](../../tools/godot-mcp-bridge) (stdio). That process listens on `ws://127.0.0.1:6505`. The vendor plugin ([tools/godot-mcp-pro](../../tools/godot-mcp-pro)) is a **WebSocket client** and connects by itself. Config: `.cursor/mcp.json`. Rules: `.cursor/rules/godot-mcp.mdc`, `.cursor/rules/mcp-batch-first.mdc`. Pixelorama art MCP is a separate stdio server on `http://127.0.0.1:7373` ([pixelorama-mcp.md](pixelorama-mcp.md)).
 
-Godot must be **open** with plugin **Godot MCP Pro** enabled, or tools return disconnected. Namespace: `godot-mcp-pro`. Inspect the tool schema, then call it. Do not skip MCP because file tools are easier. Do not ask the human to click the editor for a job on this list.
+Namespace: `godot-mcp-pro` (requires Godot open with **Godot MCP Pro** enabled). **Do not** use MCP for repetitive scene/code edits (> 2–3 ops → file edit or headless `EditorScript`). Use MCP only for live state that files cannot show:
 
-| Job | MCP | Not this |
+| Job | Use | Not this |
 |---|---|---|
-| Packed scenes / nodes | `create_scene`, `open_scene`, `add_node`, `save_scene`, `attach_script`, `update_property`, `get_scene_tree` | Write/StrReplace `*.tscn` |
-| Project Settings, autoload, InputMap | `set_project_setting`, `add_autoload`, `set_input_action` | Hand-edit `project.godot` for those keys unless MCP is down |
-| Playtest | `play_scene`, `stop_scene`, `get_game_screenshot`, `capture_frames`, `simulate_action` | Guess from logs only |
-| Compile / Output | `validate_script` (game scripts), `get_editor_errors`, `get_output_log` | `validate_script` on `res://addons/godot_mcp/**` while the plugin runs |
-
-Cursor file tools stay for typed `.gd` bodies, `locale/*.csv`, and catalog JSON. MCP `create_script` / `edit_script` only under `res://src/` or `res://scenes/`.
-
-Vendor `skills.md` in the addon may still say "prefer inspector"; that is fine **when the mutation goes through MCP**, not when an agent patches the file.
+| Scenes / resources / scripts | File tools (`.tscn`/`.tres`/`.gd`) or one-shot `EditorScript` / `--headless --script` | Sequential `add_node` / `update_property` / `create_script` / `edit_script` |
+| Playtest / live state | `play_scene`, `stop_scene`, `get_game_screenshot`, `get_editor_screenshot`, `capture_frames`, `simulate_action`, `get_game_scene_tree`, `get_game_node_properties` | Guessing runtime visuals or state from logs alone |
+| Console / debugger / errors | `get_editor_errors`, `get_output_log`, `validate_script` (game scripts) | `validate_script` on `res://addons/godot_mcp/**` while the plugin runs |
+| One-off editor config | `add_autoload`, `set_input_action`, `set_project_setting` (or `project.godot` directly) | Multi-call loops |
 
 ## Human editor checklist
 

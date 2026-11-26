@@ -21,27 +21,26 @@ Tool matrix, batch limits, and anti-patterns: [references/mcp-cheatsheet.md](ref
 
 Outline and dark lines are `#000000`. Do not use `#120a0d`. Do not invent hex outside Resurrect 64 + black.
 
-## Session bootstrap
+## Session bootstrap & batching
 
-Minimum calls. Do not dump the whole canvas into context.
+Minimum MCP calls. Never compose layers or frames via loops of micro-calls (> 2–3 ops → one script or batch).
 
 1. `open_project` with the absolute filesystem path to `tools/pixelorama/{id}.pxo` when that file exists. Never `create_canvas` over an existing project.
 2. `list_palettes` if the active name is unknown, then `switch_palette` to Resurrect 64. `set_color` only from that palette or `#000000`.
-3. `describe_canvas` once on first open, or after changing frame / tag. Later: `get_canvas_info`.
+3. `describe_canvas` once on first open only if dimensions/tags are unknown; prefer `get_canvas_info`.
 
 If tools time out or `:7373` is down, print the checklist in `knowledge/tech/pixelorama-mcp.md` and stop.
 
-## Edit existing art
+## Bulk generation vs. tight edit
 
-Keep every pixel outside the change bbox.
+- **New sprites, multi-frame sheets, palettes, or bulk edits:** Write a local Python + Pillow script (enforcing Resurrect 64 + `#000000` and clustered 3–5 px shading noise) to generate/edit a PNG, then import once with `import_image` / `import_spritesheet` (`remove_background: false` when already RGBA) — **or** run one `eval_gdscript` returning `Image` / `PackedByteArray`. Remove temporary scripts/PNGs outside `tools/pixelorama/export/` when done.
+- **Tight patch on existing art:** Keep every pixel outside the change bbox:
+  1. Tight bbox from the brief, or `validate_sprite` bounding box on the target frame.
+  2. `get_region` **only that bbox** (never the full frame unless the edit is the whole cell). Read existing hex and neighboring shades from the matrix.
+  3. Compute the full patch in memory and flush in **one** `draw_pixels_fast` stride-3 call: `[x, y, '#hex', ...]`. Rotate 2–4 **adjacent** palette colors from the region (no >3×3 solid fill without reason).
+  4. Touching a pixel that is still `#120a0d`: rewrite that pixel to `#000000` or the nearest Resurrect 64 color. Do not run a canvas-wide remap.
 
-1. Tight bbox from the brief, or `validate_sprite` bounding box on the target frame.
-2. `get_region` **only that bbox** (never the full frame unless the edit is the whole cell). Read existing hex and neighboring shades from the matrix.
-3. Patch with `draw_pixels_fast` stride 3: `[x, y, '#hex', ...]`. Fills: rotate 2–4 **adjacent** palette colors from the region. Do not put one hex on a region larger than 3×3 without a reason (eye, outline, UI chrome).
-4. Animation: `copy_cel` for unchanged parts; change only the delta (legs, jaw, FX) on later frames.
-5. Touching a pixel that is still `#120a0d`: rewrite that pixel to `#000000` or the nearest Resurrect 64 color. Do not run a canvas-wide remap.
-
-**Forbidden on entity / item / skill / fx sheets:** `fill_area`, large `draw_rect`, `apply_gradient` on whole shapes, `color_replace` of a body color, `remap_to_palette`, `clean_isolated_pixels` (eats noise), `generate_sprite` without a region read.
+**Forbidden on entity / item / skill / fx sheets:** `fill_area`, large `draw_rect`, `apply_gradient` on whole shapes, `color_replace` of a body color, `remap_to_palette`, `clean_isolated_pixels` (eats noise), `generate_sprite` without a region read, or sequential frame/layer MCP loops.
 
 ## New sprite or UI component
 

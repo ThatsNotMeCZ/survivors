@@ -1,18 +1,19 @@
 ---
-description: Route Godot scenes, editor, InputMap, and playtest through MCP godot-mcp-pro
+description: Use MCP godot-mcp-pro only for live editor/runtime state, errors, and screenshots; author scenes/code via files or batch script
 alwaysApply: true
 ---
 
 # Godot MCP
 
-If the task touches Godot **scenes, nodes, InputMap, autoloads, Project Settings, playtest, or editor errors**, call MCP namespace `godot-mcp-pro`. Inspect the tool schema, then call it. Do not Write/StrReplace `*.tscn`. Do not ask the human to click the editor for those jobs.
+Author `.tscn`, `.tres`, `.gd`, and `project.godot` directly via Cursor file tools or a one-shot `EditorScript` / `godot --headless --path Godot/hermetic-rifts -s <script.gd>`. Never loop `add_node`, `update_property`, `create_script`, or `edit_script` over MCP (> 2–3 ops → one file edit or script). Copy `uid://` and `ExtResource` from siblings; never invent UIDs.
+
+Use MCP namespace `godot-mcp-pro` only for live editor/runtime state that cannot be read from files:
 
 | Job | MCP |
 |---|---|
-| Packed scenes / nodes | `create_scene`, `open_scene`, `add_node`, `save_scene`, `attach_script`, `update_property`, `get_scene_tree` |
-| Project | `set_project_setting`, `add_autoload`, `set_input_action` |
-| Playtest / errors | `play_scene`, `stop_scene`, `get_game_screenshot`, `simulate_action`, `get_editor_errors` |
+| Live tree / props | `get_scene_tree`, `get_node_properties`, `get_game_scene_tree`, `get_game_node_properties` |
+| Playtest / screenshots | `play_scene`, `stop_scene`, `simulate_action`, `get_game_screenshot`, `get_editor_screenshot`, `capture_frames` |
+| Errors / logs | `get_editor_errors`, `get_output_log`, `validate_script` (game scripts only) |
+| Single-call project config | `add_autoload`, `set_input_action`, `set_project_setting` (when editor is open) |
 
-Cursor file tools stay for typed `.gd` bodies, `locale/*.csv`, and catalog JSON. MCP `create_script` / `edit_script` only under `res://src/` or `res://scenes/`. Never `validate_script` on `res://addons/godot_mcp/**` while the plugin is running.
-
-Godot must stay open with plugin **Godot MCP Pro**. If tools say disconnected, print the checklist in `knowledge/tech/godot.md` and stop.
+Never run `validate_script` on `res://addons/godot_mcp/**` while the plugin runs. If MCP is needed and disconnected, print the checklist in `knowledge/tech/godot.md` and stop.

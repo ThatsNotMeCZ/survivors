@@ -1,22 +1,20 @@
 ---
-description: Route sprite and pixel-art jobs through MCP pixelorama-mcp
+description: Batch/script-first pixel art; reserve MCP pixelorama-mcp for import, final QA, save, and export
 globs: tools/pixelorama/**,web/public/sprites/**,Godot/hermetic-rifts/assets/sprites/**
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Pixelorama MCP
 
-If the task is to **draw, edit, animate, or export pixel art** (sprites, icons, FX stills, env tiles, UI chrome in Pixelorama), call MCP namespace `pixelorama-mcp`. Inspect the tool schema, then call it. Do not Write binary PNGs. Do not ask the human to click Pixelorama for those jobs.
+Avoid sequential micro-calls over MCP (pixel-by-pixel, layer-by-layer, or frame-by-frame). Generate or batch-edit sprites, palettes, and sheets locally, then use `pixelorama-mcp` only for import, final check, save, and export.
 
-| Job | MCP / script |
+| Job | Preferred path |
 |---|---|
-| Canvas, layers, pixels | `create_canvas`, `draw_pixels_fast`, `draw_rect`, `add_layer`, `capture_canvas_image` |
-| Animation | `add_frame`, `duplicate_frame`, tags `idle` / `walk` / `attack-*` (1-based in Pixelorama) |
-| Export staging | `export_image` → `tools/pixelorama/export/{id}.png`; keep `{id}.pxo` in `tools/pixelorama/` |
-| Ship | Shell `./tools/pixelorama/publish-sprite.sh <kind> <id>` (not an MCP tool) |
+| New sprites, sheets, palettes, bulk edits | Local Python + Pillow script → PNG → one `import_image` / `import_spritesheet`, **or** one `eval_gdscript` returning `Image`/`PackedByteArray` |
+| Small noisy patch in `.pxo` | Compute bbox in memory → **one** `draw_pixels_fast` call `[x, y, '#hex', ...]` |
+| Open / QA / save / export | `open_project`, `capture_canvas_image` (1–2× max), `save_project`, `export_image` → `tools/pixelorama/export/{id}.png` |
+| Ship | Shell `./tools/pixelorama/publish-sprite.sh <kind> <id>` (or `pack_ui_atlas_from_gui.py` for `gui_agent.pxo`) |
 
-Open `tools/pixelorama/{id}.pxo` when it exists. Palette [`tools/pixelorama/resurrect-64.pal`](../../tools/pixelorama/resurrect-64.pal). Prefer `draw_pixels_fast` over per-pixel roundtrips. `eval_gdscript` only for procedural tiles in `tools/pixelorama/` — never to patch Godot game scripts. Style / palette / noise → rule `pixelorama-survivors-art` + skill `pixelorama-survivors`.
+Never Write binary PNGs with Cursor file tools. Palette: [`tools/pixelorama/resurrect-64.pal`](../../tools/pixelorama/resurrect-64.pal) + `#000000`. Style / noise → rule `pixelorama-survivors-art` + skill `pixelorama-survivors`.
 
-Art = Pixelorama. Scenes / GDScript / playtest = `godot-mcp-pro`. Ports: Pixelorama `7373`, Godot `6505`.
-
-If tools say disconnected or `:7373` times out, print the checklist in `knowledge/tech/pixelorama-mcp.md` and stop.
+Art = Pixelorama (`7373`). Godot = `6505`. If `:7373` times out, print `knowledge/tech/pixelorama-mcp.md` checklist and stop.

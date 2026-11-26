@@ -7,7 +7,7 @@ alwaysApply: false
 # Godot
 
 - Typed GDScript only. Godot 4.7 standard editor. No C# / `.csproj`. No untyped `var x =`.
-- Do not Write or StrReplace `.tscn`. Scene and editor jobs go through MCP `godot-mcp-pro` (see `godot-mcp.mdc`). If MCP is down, print the checklist in `knowledge/tech/godot.md` and stop.
+- Edit `.tscn`, `.tres`, and `.gd` directly via file tools or one-shot `EditorScript` / `godot --headless --script` (copy `uid://` / `ExtResource` from siblings; never invent UIDs). Reserve `godot-mcp-pro` for live state, errors, and screenshots (see `godot-mcp.mdc`).
 - Player-facing copy is `tr("KEY")` plus `locale/*.csv`. No literal UI strings.
 - `src/sim/` does not use nodes or `Input.*`. It ticks `Array[InputFrame]`.
 - Catalog numbers come from `Godot/hermetic-rifts/data/catalog/*.json` (same schema as `web/src/data/*.json`). Do not invent a second schema. A default task does not also patch Phaser.

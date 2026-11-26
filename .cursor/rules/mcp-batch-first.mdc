@@ -1,0 +1,12 @@
+---
+description: Minimize MCP tool calls and tokens — script/batch-first over sequential calls
+alwaysApply: true
+---
+
+# MCP Batch-First
+
+Never call MCP tools sequentially in a loop for repetitive edits (adding nodes, setting properties, drawing pixel-by-pixel, layer-by-layer, or frame-by-frame).
+
+- **> 2–3 sequential ops:** Write and run **one** script or **one** batch request returning only the final result or error.
+- **Godot:** Edit `.tscn` / `.tres` / `.gd` directly or run one `EditorScript` / `godot --headless --script`; use `godot-mcp-pro` for live editor/game state, console/debugger errors, and viewport screenshots.
+- **Pixelorama:** Generate/edit sprites, palettes, or sheets via local script (Python + Pillow → `import_image`) or a single `eval_gdscript` / `draw_pixels_fast` batch; use `pixelorama-mcp` for final QA capture, save, and export.

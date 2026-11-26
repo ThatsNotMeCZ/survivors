@@ -19,4 +19,4 @@ cd tools/godot-mcp-bridge
 
 If Cursor restarts MCP and logs `EADDRINUSE` on 6505, a leftover `bun src/index.ts` is still listening. Reload MCP again — `start.sh` kills that leftover. The process also exits when Cursor closes stdio.
 
-Do not Write `.tscn` as text. Scene tools go through this bridge. See `knowledge/tech/godot.md`.
+Prefer file tools or headless `EditorScript` for `.tscn`/`.tres`/`.gd` edits; reserve this MCP bridge for live editor/runtime state, errors, and screenshots. See `knowledge/tech/godot.md` and `knowledge/tech/mcp.md`.

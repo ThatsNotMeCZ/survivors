@@ -7,7 +7,7 @@ alwaysApply: true
 
 Every implement / fix / change / playtest prompt targets **Godot 4.7** in `Godot/hermetic-rifts/` unless the user names **web**, **Phaser**, **itch**, or **both clients**.
 
-- Do: GDScript, MCP scenes, `locale/*.csv`, Godot catalog at `Godot/hermetic-rifts/data/catalog/`, Godot smoke / playtest.
+- Do: GDScript, file/scripted `.tscn`/`.tres`, `locale/*.csv`, Godot catalog at `Godot/hermetic-rifts/data/catalog/`, Godot smoke / playtest (MCP for live state/screenshots).
 - Do not: edit `web/` (Phaser, TypeScript, HTML/CSS, web smoke, itch zip).
 - Design still updates `knowledge/` in the same change. Do not keep a Godot-only design fork in chat.
 - Catalog numbers for a Godot-default task live in the Godot JSON copy. Do not also patch Phaser sim/view/UI.

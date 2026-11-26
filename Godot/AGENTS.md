@@ -17,7 +17,7 @@ Paths are relative to `Godot/hermetic-rifts/`.
 
 | Path | Role |
 |---|---|
-| `scenes/*.tscn` | Packed scenes. Author via MCP, never as text. |
+| `scenes/*.tscn` | Packed scenes. Edit via file tools or one-shot `EditorScript`; copy valid `uid://` / `ExtResource`. |
 | `scenes/boot.tscn` | Main scene. |
 | `src/app.gd` | Autoload. |
 | `src/sim/` | CPU tick. No `Node`, no `Input.*`. `tick(state, frames, dt)`. |
@@ -31,7 +31,7 @@ Paths are relative to `Godot/hermetic-rifts/`.
 
 ## Do not
 
-- Write or patch `.tscn` as text. Use MCP namespace `godot-mcp-pro` for scenes, nodes, InputMap, autoloads, Project Settings, playtest, and editor errors. If MCP is down, print the human checklist and stop.
+- Loop granular MCP calls (`add_node`, `update_property`, `create_script`, `edit_script`). For > 2–3 scene/resource ops, edit `.tscn`/`.tres`/`.gd` directly or run one `EditorScript` / `godot --headless --script`. Reserve `godot-mcp-pro` for live editor/game state, errors, and viewport screenshots.
 - Hardcode player-facing English. Use `tr("KEY")`.
 - Ship untyped GDScript or Godot 3 APIs (`instance()`, `yield`).
 - Fork a second catalog schema. Godot numbers live in `data/catalog/*.json` (same shape as `web/src/data/*.json`). A default task does not also patch Phaser.

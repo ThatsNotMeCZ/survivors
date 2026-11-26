@@ -22,7 +22,8 @@ Live slice (2026-11): **3 compressed stages**, 2 vessels, 13 items (6 locked), S
 |---|---|
 | [tech/stack.md](tech/stack.md) | Phaser web + Godot GDScript native |
 | [tech/clients.md](tech/clients.md) | Default Godot; who ships what; when web is allowed |
-| [tech/godot.md](tech/godot.md) | Agent-first typed GDScript, MCP scenes, editor checklist |
+| [tech/godot.md](tech/godot.md) | Agent-first typed GDScript, file/script scenes, live MCP |
+| [tech/mcp.md](tech/mcp.md) | Script/batch-first MCP policy (Godot + Pixelorama) |
 | [tech/performance-budget.md](tech/performance-budget.md) | Entity caps |
 | [tech/smoke-test.md](tech/smoke-test.md) | What "pass" means |
 | [tech/catalog.md](tech/catalog.md) | Items, skills, entities JSON |
@@ -40,7 +41,7 @@ Live slice (2026-11): **3 compressed stages**, 2 vessels, 13 items (6 locked), S
 
 ## Godot (default)
 
-Read [tech/godot.md](tech/godot.md) and `Godot/AGENTS.md` before touching `Godot/`. Engine skills live in `.cursor/skills/godot-*` (nodes, physics, UI). Agents do not Write `.tscn` as text. Scenes, editor jobs, and playtest go through MCP `godot-mcp-pro` (`.cursor/rules/godot-mcp.mdc`).
+Read [tech/godot.md](tech/godot.md), [tech/mcp.md](tech/mcp.md), and `Godot/AGENTS.md` before touching `Godot/`. Engine skills live in `.cursor/skills/godot-*` (nodes, physics, UI). Edit `.tscn` / `.tres` / `.gd` directly or via headless `EditorScript` (`godot --headless --script`). Reserve MCP `godot-mcp-pro` (`.cursor/rules/godot-mcp.mdc`) for live editor/game state, console/debugger errors, and screenshots.
 
 ## Phaser (opt-in)
 

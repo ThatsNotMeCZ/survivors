@@ -102,8 +102,8 @@ Themes map per stage: `cinder` (`cinder-yard`), `rime` (`rime-dock`), `glacial` 
 
 ## Production (Pixelorama MCP)
 
-1. Draw in Pixelorama via MCP (`knowledge/tech/pixelorama-mcp.md`). Keep `{id}.pxo` under `tools/pixelorama/`.
-2. Export PNG (+ optional project JSON) to `tools/pixelorama/export/`.
+1. Generate/edit art in batch via local Python + Pillow → `import_image` / `import_spritesheet`, one `eval_gdscript`, or one `draw_pixels_fast` pass ([mcp.md](mcp.md), [pixelorama-mcp.md](pixelorama-mcp.md)). Keep `{id}.pxo` under `tools/pixelorama/`.
+2. Final QA `capture_canvas_image`, then `save_project` + `export_image` → `tools/pixelorama/export/`.
 3. `./tools/pixelorama/publish-sprite.sh entity {id}` copies into `web/public/sprites/` (compact sidecar for entities) and runs `tools/sync-godot-content`.
 4. Restart `bun run dev` if the web client is running (manifest watcher). Godot picks up the synced copy.
 

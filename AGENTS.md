@@ -6,10 +6,10 @@
 
 1. `knowledge/README.md` — design + tech canon
 2. `knowledge/tech/clients.md` — default Godot; who ships what
-3. `.cursor/rules/` — hard constraints (`godot-default.mdc`)
-4. `Godot/AGENTS.md` + `knowledge/tech/godot.md` — Godot client (typed GDScript, MCP `godot-mcp-pro`)
+3. `.cursor/rules/` — hard constraints (`godot-default.mdc`, `mcp-batch-first.mdc`)
+4. `Godot/AGENTS.md` + `knowledge/tech/godot.md` — Godot client (typed GDScript, file/script scenes, live MCP `godot-mcp-pro`)
 5. `web/AGENTS.md` — Phaser client (only when the prompt names web)
-6. `knowledge/tech/pixelorama-mcp.md` — agent art in Pixelorama (MCP `pixelorama-mcp`)
+6. `knowledge/tech/mcp.md` + `knowledge/tech/pixelorama-mcp.md` — batch-first MCP policy & Pixelorama pipeline
 
 ## Layout
 

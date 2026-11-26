@@ -10,4 +10,4 @@ Cursor  --stdio-->  tools/godot-mcp-bridge  --ws:6505-->  this plugin
 
 Enable in the open Godot project: Project → Project Settings → Plugins → Godot MCP Pro. Keep the editor open.
 
-Scenes: MCP `create_scene` / `add_node` / `save_scene`. Do not patch `.tscn` as text. Rules: `knowledge/tech/godot.md`.
+Prefer file tools or headless `EditorScript` for `.tscn`/`.tres`/`.gd` edits; reserve `godot-mcp-pro` for live state, errors, and screenshots. Rules: `knowledge/tech/godot.md`, `knowledge/tech/mcp.md`.
