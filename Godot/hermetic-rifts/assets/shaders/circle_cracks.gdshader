@@ -16,6 +16,11 @@ uniform float u_circle_r = 150.0;
 uniform float u_seed = 1.0;
 uniform float u_boss_active : hint_range(0.0, 1.0) = 0.0;
 uniform float u_cooled : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 u_col_crust : source_color = vec4(0.180, 0.094, 0.082, 1.0);
+uniform vec4 u_col_deep  : source_color = vec4(0.620, 0.157, 0.208, 1.0);
+uniform vec4 u_col_mid   : source_color = vec4(0.918, 0.310, 0.212, 1.0);
+uniform vec4 u_col_hot   : source_color = vec4(0.969, 0.588, 0.090, 1.0);
+uniform vec4 u_col_core  : source_color = vec4(0.976, 0.761, 0.169, 1.0);
 
 // Returns vec2(all_fissure_strength, guide_leyline_strength)
 // Evaluated in sector-local rotated coordinates (along_px, perp_px) so there is zero atan2 +-PI seam or cone artifact.
@@ -131,12 +136,11 @@ void fragment() {
 			vec2 cell = floor(uv * u_grid_px);
 			float bayer = px_bayer4(cell);
 
-			// Resurrect 64 lava ramp from vent_erupt.gdshader
-			vec3 c_crust = vec3(0.180, 0.094, 0.082); // #2e1815
-			vec3 c_deep  = vec3(0.620, 0.157, 0.208); // #9e2835
-			vec3 c_mid   = vec3(0.918, 0.310, 0.212); // #ea4f36
-			vec3 c_hot   = vec3(0.969, 0.588, 0.090); // #f79617
-			vec3 c_core  = vec3(0.976, 0.761, 0.169); // #f9c22b
+			vec3 c_crust = u_col_crust.rgb;
+			vec3 c_deep  = u_col_deep.rgb;
+			vec3 c_mid   = u_col_mid.rgb;
+			vec3 c_hot   = u_col_hot.rgb;
+			vec3 c_core  = u_col_core.rgb;
 
 			vec2 fis = circle_vent_fissures(p_world, r_px, max_span, u_circle_r, u_seed);
 			float fissure = fis.x;
@@ -173,8 +177,8 @@ void fragment() {
 				col = mix(col, c_hot, smoothstep(0.68, 0.90, heat));
 				col = mix(col, c_core, smoothstep(0.90, 1.0, heat));
 
-				// When cooled after boss death, secondary cracks turn to dark scars while guiding fissures keep a gentle inward ember pulse to the open portal
-				vec3 c_scar = mix(vec3(0.085, 0.055, 0.065), c_crust, smoothstep(0.20, 0.75, vein) * 0.65);
+				// When cooled after boss death, secondary cracks turn to dark scars while guiding fissures keep a gentle inward pulse to the open portal
+				vec3 c_scar = mix(c_crust * 0.45, c_crust, smoothstep(0.20, 0.75, vein) * 0.65);
 				float keep_guide_glow = clamp(guide_vein * (0.45 + 0.45 * inward_flow), 0.0, 0.85);
 				col = mix(col, c_scar, u_cooled * (1.0 - keep_guide_glow));
 				col = lut_sample(col, u_lut_tex);

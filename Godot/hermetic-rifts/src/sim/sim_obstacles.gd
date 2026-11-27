@@ -630,13 +630,28 @@ static func _complete_combat_obelisk(world: SimWorld, obs: SimObstacle) -> void:
 		world.fx.emit(FxIds.GEM, obs.x, obs.y, 0xFF4466, obs.radius * 2.0)
 
 
+static func _volatile_fx_style(stage_id: String) -> int:
+	match stage_id:
+		"rime-dock", "glacial-tomb":
+			return 1
+		"fulmination-foundry":
+			return 2
+		"putrid-conservatory":
+			return 3
+		"aether-vault":
+			return 4
+		_:
+			return 0
+
+
 static func _detonate(world: SimWorld, index: int) -> void:
 	var cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "volatile")
 	var obs: SimObstacle = world.obstacles.items[index]
-	var rime: bool = String(SimLoop.current_stage(world).get("id", "")) == "rime-dock"
+	var sid: String = String(SimLoop.current_stage(world).get("id", ""))
+	var rime: bool = sid == "rime-dock" or sid == "glacial-tomb"
 	var blast: float = float(cfg.get("explosionRadius", 110.0))
 	var enemy_dmg: float = float(cfg.get("enemyDamage", 45.0)) * world.coefficient
-	world.fx.emit(FxIds.DEATH, obs.x, obs.y, 0xFF8844)
+	world.fx.emit(FxIds.VOLATILE_EXPLODE, obs.x, obs.y, _volatile_fx_style(sid), blast)
 	for i: int in world.enemies.cap:
 		if world.enemies.alive[i] == 0 or world.enemies.corpse_remain[i] > 0.0:
 			continue

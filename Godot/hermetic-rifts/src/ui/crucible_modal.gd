@@ -355,7 +355,7 @@ func _make_upgrade_card(upg: Dictionary, rec: ArchiveRecords) -> Control:
 
 	var btn := Button.new()
 	btn.name = "Buy_%s" % id
-	btn.custom_minimum_size = Vector2(216, 48)
+	btn.custom_minimum_size = Vector2(232, 48)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var use_plaque: bool = UiAtlas.has_frame("btn-plaque")

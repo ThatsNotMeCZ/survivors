@@ -6,12 +6,14 @@ const CHUNK_SIZE: int = 1024
 const VOID_COLOR: Color = Color("0d0a0e")
 const RIM_OBSIDIAN: Color = Color("0a080c")
 const RIM_DITHER: Color = Color("18141c")
-const RIM_ROT_STEPS: int = 32
+const RIM_STRIP_PATH: String = "env/arena-rim-strip.png"
+const RIM_STRIP_ROW_H: int = 40
+const RIM_IN: float = 12.0
+const RIM_OUT: float = 28.0
 
 static var _cache: Dictionary = {}
 static var _chunk_cache: Dictionary = {}
 static var _tile_stamps: Dictionary = {}
-static var _rim_stamps: Dictionary = {}
 
 
 static func build_chunks(
@@ -290,28 +292,70 @@ static func _stamp_circular_rim_chunk(
 	cy: float,
 	arena_radius: float,
 ) -> void:
-	var rim_tex: Texture2D = UiAtlas.generated_tex("env/arena-rim-curved.png", 64, Color("3c3342"))
+	var rim_tex: Texture2D = UiAtlas.generated_tex(RIM_STRIP_PATH, 128, Color("3c3342"))
 	if rim_tex == null:
 		return
 	var src: Image = rim_tex.get_image()
-	if src == null or src.get_width() < 64 or src.get_height() < 32:
+	if src == null or src.get_width() < 32 or src.get_height() < RIM_STRIP_ROW_H:
 		return
-	var steps: int = maxi(16, int(round((TAU * arena_radius) / 26.0)))
-	for k: int in steps:
-		var ang: float = (float(k) / float(steps)) * TAU
-		var rot_rad: float = ang - PI * 0.5
-		var rot_idx: int = posmod(int(round((rot_rad / TAU) * float(RIM_ROT_STEPS))), RIM_ROT_STEPS)
-		var cell: int = 0 if k % 6 == 0 else 1
-		var stamp: Image = _rim_stamp(src, theme, cell, rot_idx)
-		if stamp == null:
+	var strip_w: int = src.get_width()
+	var strip_h: int = mini(RIM_STRIP_ROW_H, src.get_height())
+	var row_idx: int = _rim_row_for_theme(theme)
+	var row_y: int = clampi(row_idx * RIM_STRIP_ROW_H, 0, maxi(0, src.get_height() - strip_h))
+	var r_inner: float = maxf(0.0, arena_radius - RIM_IN)
+	var r_outer: float = arena_radius + RIM_OUT
+	var r_inner2: float = r_inner * r_inner
+	var r_outer2: float = r_outer * r_outer
+	var inv_band: float = 1.0 / maxf(1.0, r_outer - r_inner)
+	var repeats: int = maxi(8, int(round((TAU * arena_radius) / float(strip_w))))
+	var total_u_px: float = float(repeats * strip_w)
+
+	for ly: int in ch:
+		var wy: int = chunk_y + ly
+		var dy: float = float(wy) + 0.5 - cy
+		var dy2: float = dy * dy
+		if dy2 >= r_outer2:
 			continue
-		var sw: int = stamp.get_width()
-		var sh: int = stamp.get_height()
-		var lx: int = int(round(cx + cos(ang) * arena_radius)) - sw / 2 - chunk_x
-		var ly: int = int(round(cy + sin(ang) * arena_radius)) - sh / 2 - chunk_y
-		if lx + sw <= 0 or ly + sh <= 0 or lx >= cw or ly >= ch:
-			continue
-		_blend_clipped(img, stamp, lx, ly)
+		var outer_dx: float = sqrt(r_outer2 - dy2)
+		var ox0: int = clampi(int(floor(cx - outer_dx)) - chunk_x, 0, cw)
+		var ox1: int = clampi(int(ceil(cx + outer_dx)) - chunk_x, 0, cw)
+		for lx: int in range(ox0, ox1):
+			var wx: int = chunk_x + lx
+			var dx: float = float(wx) + 0.5 - cx
+			var d2: float = dx * dx + dy2
+			if d2 < r_inner2 or d2 > r_outer2:
+				continue
+			var d: float = sqrt(d2)
+			var ang: float = atan2(dy, dx)
+			var u_norm: float = fposmod((ang + PI) / TAU, 1.0)
+			var sx: int = posmod(int(floor(u_norm * total_u_px)), strip_w)
+			var sy: int = clampi(int(floor((d - r_inner) * inv_band * float(strip_h))), 0, strip_h - 1)
+			var col: Color = src.get_pixel(sx, row_y + sy)
+			if col.a <= 0.01:
+				continue
+			if col.a >= 0.99:
+				img.set_pixel(lx, ly, col)
+			else:
+				var dst: Color = img.get_pixel(lx, ly)
+				img.set_pixel(lx, ly, dst.lerp(Color(col.r, col.g, col.b, 1.0), col.a))
+
+
+static func _rim_row_for_theme(theme: String) -> int:
+	match theme:
+		"rime":
+			return 1
+		"glacial":
+			return 2
+		"foundry":
+			return 3
+		"putrid":
+			return 4
+		"aether":
+			return 5
+		"prima":
+			return 6
+		_:
+			return 0
 
 
 static func _blit_clipped(dest: Image, stamp: Image, dx: int, dy: int) -> void:
@@ -326,66 +370,6 @@ static func _blit_clipped(dest: Image, stamp: Image, dx: int, dy: int) -> void:
 	if sx1 <= sx0 or sy1 <= sy0:
 		return
 	dest.blit_rect(stamp, Rect2i(sx0, sy0, sx1 - sx0, sy1 - sy0), Vector2i(dx + sx0, dy + sy0))
-
-
-static func _blend_clipped(dest: Image, stamp: Image, dx: int, dy: int) -> void:
-	var dw: int = dest.get_width()
-	var dh: int = dest.get_height()
-	var sw: int = stamp.get_width()
-	var sh: int = stamp.get_height()
-	var sx0: int = maxi(0, -dx)
-	var sy0: int = maxi(0, -dy)
-	var sx1: int = mini(sw, dw - dx)
-	var sy1: int = mini(sh, dh - dy)
-	if sx1 <= sx0 or sy1 <= sy0:
-		return
-	dest.blend_rect(stamp, Rect2i(sx0, sy0, sx1 - sx0, sy1 - sy0), Vector2i(dx + sx0, dy + sy0))
-
-
-static func _rim_stamp(src: Image, theme: String, cell: int, rot_idx: int) -> Image:
-	var key: String = "%s:%d:%d" % [theme, cell, rot_idx]
-	if _rim_stamps.has(key):
-		return _rim_stamps[key]
-	var base := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	base.blit_rect(src, Rect2i(cell * 32, 0, 32, 32), Vector2i.ZERO)
-	_tint_rim_block(base, theme)
-	var out_size: int = 38
-	var rotated := Image.create(out_size, out_size, false, Image.FORMAT_RGBA8)
-	rotated.fill(Color(0, 0, 0, 0))
-	var theta: float = (float(rot_idx) / float(RIM_ROT_STEPS)) * TAU
-	var ca: float = cos(theta)
-	var sa: float = sin(theta)
-	var half_out: float = float(out_size) * 0.5
-	var half_src: float = 16.0
-	for y: int in out_size:
-		var dy: float = float(y) + 0.5 - half_out
-		for x: int in out_size:
-			var dx: float = float(x) + 0.5 - half_out
-			var sx: int = int(floor(dx * ca + dy * sa + half_src))
-			var sy: int = int(floor(-dx * sa + dy * ca + half_src))
-			if sx < 0 or sy < 0 or sx >= 32 or sy >= 32:
-				continue
-			var col: Color = base.get_pixel(sx, sy)
-			if col.a > 0.05:
-				rotated.set_pixel(x, y, col)
-	_rim_stamps[key] = rotated
-	return rotated
-
-
-static func _tint_rim_block(img: Image, theme: String) -> void:
-	if theme == "cinder" or theme == "foundry" or theme == "prima":
-		return
-	for y: int in img.get_height():
-		for x: int in img.get_width():
-			var c: Color = img.get_pixel(x, y)
-			if c.a < 0.05 or (c.r < 0.08 and c.g < 0.08 and c.b < 0.08):
-				continue
-			if theme == "rime" or theme == "glacial":
-				img.set_pixel(x, y, Color(c.r * 0.72, c.g * 0.88, minf(1.0, c.b * 1.15), c.a))
-			elif theme == "putrid":
-				img.set_pixel(x, y, Color(c.r * 0.72, minf(1.0, c.g * 1.12), c.b * 0.78, c.a))
-			elif theme == "aether":
-				img.set_pixel(x, y, Color(c.r * 0.92, c.g * 0.76, minf(1.0, c.b * 1.18), c.a))
 
 
 static func _blit_floor_tile(dest: Image, atlas: Image, theme: String, id: String, dx: int, dy: int) -> void:
@@ -425,10 +409,12 @@ static func _darken_floor_stamp(img: Image, theme: String) -> void:
 
 
 static func _darken_floor_color(theme: String, c: Color) -> Color:
+	if theme == "foundry" or theme == "putrid" or theme == "aether" or theme == "prima":
+		return Color(c.r * 0.86, c.g * 0.86, c.b * 0.86, c.a)
 	var r: int = int(round(c.r * 255.0))
 	var g: int = int(round(c.g * 255.0))
 	var b: int = int(round(c.b * 255.0))
-	if theme == "cinder" or theme == "foundry" or theme == "prima":
+	if theme == "cinder":
 		var is_ember: bool = r > 110 and float(r) > float(b) * 1.65
 		if is_ember:
 			r = int(round(58.0 + float(r - 58) * 0.68))
@@ -438,21 +424,6 @@ static func _darken_floor_color(theme: String, c: Color) -> Color:
 			r = mini(255, int(round(44.0 + float(r) * 0.72)))
 			g = mini(255, int(round(35.0 + float(g) * 0.70)))
 			b = mini(255, int(round(38.0 + float(b) * 0.70)))
-		if theme == "foundry":
-			r = mini(255, int(round(float(r) * 0.92)))
-			b = mini(255, int(round(float(b) * 1.15)))
-		elif theme == "prima":
-			r = mini(255, int(round(float(r) * 1.08)))
-			g = int(round(float(g) * 0.88))
-			b = int(round(float(b) * 0.85))
-	elif theme == "putrid":
-		r = int(round(24.0 + float(r) * 0.46))
-		g = mini(135, int(round(36.0 + float(g) * 0.66)))
-		b = int(round(28.0 + float(b) * 0.50))
-	elif theme == "aether":
-		r = mini(140, int(round(28.0 + float(r) * 0.54)))
-		g = int(round(24.0 + float(g) * 0.46))
-		b = mini(160, int(round(42.0 + float(b) * 0.66)))
 	elif theme == "rime":
 		var is_ice: bool = b > 160 and (g > 130 or float(b) > float(r) * 1.5)
 		if is_ice:

@@ -10,6 +10,7 @@ const LUT_PATH: String = "res://assets/sprites/generated/resurrect-64-32x.png"
 const FONT_PATH: String = "res://assets/fonts/BillJilly.ttf"
 const INK_FONT_PATH: String = "res://assets/fonts/source-sans-3-latin-600-normal.woff"
 const FIFTEEN_SLICE_PATH: String = "res://src/ui/fifteen_slice_frame.gd"
+const CTA_LAVA_SHADER_PATH: String = "res://assets/shaders/cta_lava_bubbles.gdshader"
 
 const ENTITY_GENERATED_PATHS: Dictionary = {
 	"flagellant": "players/vessel-flagellant.png",
@@ -74,6 +75,7 @@ static var _sidecar_mtime: Dictionary = {}
 static var _loaded: bool = false
 static var _splash_tex: Texture2D
 static var _fifteen_slice_script: Script
+static var _cta_lava_shader: Shader
 
 
 static func ensure_loaded() -> void:
@@ -368,6 +370,84 @@ static func apply_button_styles(button: Button, id: String) -> void:
 	button.add_theme_color_override("font_focus_color", PARCHMENT)
 	button.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	button.add_theme_constant_override("outline_size", 2)
+	if id == "btn-cta":
+		_attach_cta_lava(button)
+	else:
+		var old_fill: Node = button.get_node_or_null("CtaLavaFill")
+		if old_fill is Control:
+			(old_fill as Control).visible = false
+
+
+static func _attach_cta_lava(button: Button) -> void:
+	if button == null:
+		return
+	if _cta_lava_shader == null and ResourceLoader.exists(CTA_LAVA_SHADER_PATH):
+		_cta_lava_shader = load(CTA_LAVA_SHADER_PATH) as Shader
+	var fill: ColorRect = button.get_node_or_null("CtaLavaFill") as ColorRect
+	if fill == null:
+		fill = ColorRect.new()
+		fill.name = "CtaLavaFill"
+		fill.show_behind_parent = true
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fill.color = Color(0.18, 0.09, 0.08, 1.0)
+		fill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fill.offset_left = 20.0
+		fill.offset_top = 14.0
+		fill.offset_right = -20.0
+		fill.offset_bottom = -16.0
+		button.add_child(fill)
+		button.move_child(fill, 0)
+	fill.visible = true
+	var mat: ShaderMaterial = fill.material as ShaderMaterial
+	if mat == null and _cta_lava_shader != null:
+		mat = ShaderMaterial.new()
+		mat.shader = _cta_lava_shader
+		fill.material = mat
+	if mat != null:
+		var lut: Texture2D = lut_tex()
+		if lut != null:
+			mat.set_shader_parameter("u_lut_tex", lut)
+			mat.set_shader_parameter("u_use_lut", 1.0)
+		mat.set_shader_parameter("u_hover", 0.0)
+		mat.set_shader_parameter("u_pressed", 0.0)
+		var app: Node = button.get_node_or_null("/root/App") if button.is_inside_tree() else null
+		var red_vfx: bool = app != null and app.get("settings") != null and bool(app.settings.reduce_vfx)
+		mat.set_shader_parameter("u_reduce_vfx", 1.0 if red_vfx else 0.0)
+		var sz: Vector2 = fill.size
+		if sz.x < 8.0 or sz.y < 8.0:
+			sz = Vector2(maxf(32.0, button.custom_minimum_size.x - 40.0), maxf(16.0, button.custom_minimum_size.y - 30.0))
+		mat.set_shader_parameter("u_size", sz)
+	if not button.has_meta("_cta_lava_wired"):
+		button.set_meta("_cta_lava_wired", true)
+		fill.resized.connect(func() -> void:
+			if is_instance_valid(fill) and fill.material is ShaderMaterial and fill.size.x >= 4.0 and fill.size.y >= 4.0:
+				(fill.material as ShaderMaterial).set_shader_parameter("u_size", fill.size)
+		)
+		button.mouse_entered.connect(func() -> void: _tween_cta_param(button, fill, "u_hover", 1.0, 0.14))
+		button.mouse_exited.connect(func() -> void:
+			_tween_cta_param(button, fill, "u_hover", 0.0, 0.16)
+			_tween_cta_param(button, fill, "u_pressed", 0.0, 0.10)
+		)
+		button.button_down.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 1.0, 0.07))
+		button.button_up.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 0.0, 0.12))
+
+
+static func _tween_cta_param(button: Button, fill: ColorRect, param: StringName, target: float, dur: float) -> void:
+	if not is_instance_valid(button) or not is_instance_valid(fill) or not fill.visible:
+		return
+	var mat: ShaderMaterial = fill.material as ShaderMaterial
+	if mat == null:
+		return
+	var raw: Variant = mat.get_shader_parameter(param)
+	var start_val: float = float(raw) if (typeof(raw) == TYPE_FLOAT or typeof(raw) == TYPE_INT) else 0.0
+	var tw: Tween = button.create_tween()
+	tw.set_ease(Tween.EASE_OUT)
+	tw.set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(func(val: float) -> void:
+		if is_instance_valid(mat):
+			mat.set_shader_parameter(param, val)
+	, start_val, target, dur)
 
 
 static func make_icon(id: String, size_px: int = 24) -> TextureRect:
@@ -725,7 +805,7 @@ static func _stylebox(id: String, state: String, margins: Dictionary, outset: Di
 	sb.content_margin_right = pad_lr
 	sb.content_margin_top = pad_tb
 	sb.content_margin_bottom = pad_tb
-	sb.draw_center = true
+	sb.draw_center = (id != "btn-cta")
 	var entry: Dictionary = _ui_frames.get(id, {})
 	var nine_v: Variant = entry.get("nineSlice", null)
 	if typeof(nine_v) == TYPE_DICTIONARY and String((nine_v as Dictionary).get("repeat", "stretch")) == "tile":

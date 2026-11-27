@@ -164,6 +164,8 @@ func _sfx_id(kind: int, tint: int) -> String:
 			return "alchemy-flash"
 		FxIds.ALCHEMY_FROST:
 			return "alchemy-frost"
+		FxIds.VOLATILE_EXPLODE:
+			return "alchemy-frost" if tint == 1 else "crucible-impact"
 		FxIds.GEODE_CRACK:
 			return "geode-crack"
 		FxIds.PARRY_REFLECT:

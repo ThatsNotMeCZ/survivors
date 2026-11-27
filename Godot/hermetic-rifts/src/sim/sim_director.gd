@@ -28,7 +28,8 @@ static func current_elite_cap(world: SimWorld) -> int:
 		roundi(float(dir.get("maxElitesBase", 4)) + float(dir.get("maxElitesPerCoeff", 2.0)) * maxf(0.0, coeff - 1.0)),
 	)
 	if world.teleporter_state == &"charging" and world.ritual_tier >= 1:
-		base_cap = mini(max_cap, roundi(float(base_cap) * 1.5))
+		var charge_mul: float = float(DictUtil.d(world.catalog.loop, "teleporter").get("chargingEliteCapMul", 1.2))
+		base_cap = mini(max_cap, maxi(base_cap + 1, roundi(float(base_cap) * charge_mul)))
 	return base_cap
 
 

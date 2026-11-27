@@ -11,7 +11,7 @@
   "teleporterKeepOut": 460,
   "volatileTeleporterKeepOut": 400,
   "minSpacing": 250,
-  "placeRetries": 80,
+  "placeRetries": 200,
   "circularPlacement": {
     "rimPad": 280,
     "playerKeepOut": 400,
@@ -28,12 +28,37 @@
       "blocksLos": true,
       "stunsCharger": true,
       "function": "cover",
+      "surface": "lava_flow",
       "vfx": {
         "type": "chimney_fire",
         "offsetY": -76,
         "width": 26,
         "height": 38
       }
+    },
+    "slag-spire": {
+      "name": "Obsidian Slag Spire",
+      "sprite": "slag-spire",
+      "fallbackSprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "lava_flow"
+    },
+    "magma-crag": {
+      "name": "Magma Crag",
+      "sprite": "magma-crag",
+      "fallbackSprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "lava_flow"
     },
     "frozen-bollard": {
       "name": "Frozen Bollard",
@@ -43,7 +68,20 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "rune_glow"
+    },
+    "frost-spire": {
+      "name": "Frost Crystal Spire",
+      "sprite": "frost-spire",
+      "fallbackSprite": "frozen-bollard",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "rune_glow"
     },
     "glacial-monolith": {
       "name": "Glacial Monolith",
@@ -54,7 +92,20 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "rune_glow"
+    },
+    "glacial-shard": {
+      "name": "Glacial Ice Shard",
+      "sprite": "glacial-shard",
+      "fallbackSprite": "glacial-monolith",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "rune_glow"
     },
     "alchemical-trellis": {
       "name": "Alchemical Trellis",
@@ -65,7 +116,20 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "rune_glow"
+    },
+    "putrid-spire": {
+      "name": "Vitriol Spire",
+      "sprite": "putrid-spire",
+      "fallbackSprite": "alchemical-trellis",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "rune_glow"
     },
     "copper-coil": {
       "name": "Copper Coil",
@@ -76,7 +140,26 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "rune_glow",
+      "vfx": {
+        "type": "coil_arc",
+        "offsetY": -86,
+        "width": 28,
+        "height": 28
+      }
+    },
+    "foundry-pylon": {
+      "name": "Galvanic Slag Pylon",
+      "sprite": "foundry-pylon",
+      "fallbackSprite": "copper-coil",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "lava_flow"
     },
     "astral-obelisk": {
       "name": "Astral Obelisk",
@@ -87,7 +170,20 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "rune_glow"
+    },
+    "aether-spire": {
+      "name": "Astral Crystal Spire",
+      "sprite": "aether-spire",
+      "fallbackSprite": "astral-obelisk",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "rune_glow"
     },
     "philosophers-column": {
       "name": "Philosopher's Column",
@@ -98,7 +194,26 @@
       "blocksProjectiles": true,
       "blocksLos": true,
       "stunsCharger": true,
-      "function": "cover"
+      "function": "cover",
+      "surface": "lava_flow",
+      "vfx": {
+        "type": "chimney_fire",
+        "offsetY": -82,
+        "width": 24,
+        "height": 32
+      }
+    },
+    "prima-crag": {
+      "name": "Gilded Obsidian Crag",
+      "sprite": "prima-crag",
+      "fallbackSprite": "philosophers-column",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "surface": "lava_flow"
     }
   },
   "hazard": {
@@ -188,49 +303,57 @@
   "biomes": {
     "cinder-yard": {
       "props": [
-        { "id": "furnace", "weight": 1.0 }
+        { "id": "furnace", "weight": 0.45 },
+        { "id": "slag-spire", "weight": 0.30 },
+        { "id": "magma-crag", "weight": 0.25 }
       ],
       "hazard": "Slag Fissure",
       "volatile": "Brimstone Urn"
     },
     "rime-dock": {
       "props": [
-        { "id": "frozen-bollard", "weight": 1.0 }
+        { "id": "frozen-bollard", "weight": 0.55 },
+        { "id": "frost-spire", "weight": 0.45 }
       ],
       "hazard": "Brine Pool",
       "volatile": "Pressurized Rime Cask"
     },
     "putrid-conservatory": {
       "props": [
-        { "id": "alchemical-trellis", "weight": 1.0 }
+        { "id": "alchemical-trellis", "weight": 0.55 },
+        { "id": "putrid-spire", "weight": 0.45 }
       ],
       "hazard": "Vitriol Bog",
       "volatile": "Fermenting Flask"
     },
     "fulmination-foundry": {
       "props": [
-        { "id": "copper-coil", "weight": 1.0 }
+        { "id": "copper-coil", "weight": 0.55 },
+        { "id": "foundry-pylon", "weight": 0.45 }
       ],
       "hazard": "Voltaic Trench",
       "volatile": "Fulminate Leyden Jar"
     },
     "glacial-tomb": {
       "props": [
-        { "id": "glacial-monolith", "weight": 1.0 }
+        { "id": "glacial-monolith", "weight": 0.50 },
+        { "id": "glacial-shard", "weight": 0.50 }
       ],
       "hazard": "Permafrost Crevasse",
       "volatile": "Volatile Ice Chunk"
     },
     "aether-vault": {
       "props": [
-        { "id": "astral-obelisk", "weight": 1.0 }
+        { "id": "astral-obelisk", "weight": 0.55 },
+        { "id": "aether-spire", "weight": 0.45 }
       ],
       "hazard": "Aether Rift Pool",
       "volatile": "Condensed Aether Vessel"
     },
     "prima-materia-core": {
       "props": [
-        { "id": "philosophers-column", "weight": 1.0 }
+        { "id": "philosophers-column", "weight": 0.55 },
+        { "id": "prima-crag", "weight": 0.45 }
       ],
       "hazard": "Prima Materia Well",
       "volatile": "Crucible Shard"

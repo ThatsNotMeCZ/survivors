@@ -117,6 +117,8 @@ func _resolve_nodes() -> void:
 			_wishlist_btn.add_theme_color_override("font_color", UiAtlas.GOLD_MOLTEN)
 			nav.add_child(_wishlist_btn)
 	_commence_btn = get_node_or_null("CommenceBtn") as Button
+	if _commence_btn != null:
+		UiAtlas.apply_button_styles(_commence_btn, "btn-cta")
 	_commence_1 = get_node_or_null("CommenceBtn/CommenceCopy/CommenceLine1") as Label
 	_commence_2 = get_node_or_null("CommenceBtn/CommenceCopy/CommenceLine2") as Label
 	_brand = get_node_or_null("Content/Row/Pillar/Brand") as Control

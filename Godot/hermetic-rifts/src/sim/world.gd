@@ -103,6 +103,7 @@ var run_essence_collected: int = 0:
 var essence_gain_mul: float = 1.0
 var teleporter_discovered: bool = false
 var teleporter_flawless_hold: bool = true
+var teleporter_outside_grace: float = 0.0
 var ritual_tier: int = 0
 var hit_stop_remain: float = 0.0
 var stage_obelisks_total: int = 0

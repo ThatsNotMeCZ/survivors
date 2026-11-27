@@ -3,6 +3,7 @@ extends Node2D
 const GHOST_CAP: int = 10
 const SPARK_CAP: int = 24
 const IMPACT_CAP: int = 12
+const VOL_EXP_CAP: int = 12
 const GEYSER_CAP: int = 12
 const ARC_CAP: int = 16
 const CLEAVE_TAIL_DUR: float = 0.45
@@ -78,6 +79,10 @@ var _impact_sprites: Array[Sprite2D] = []
 var _impact_life: PackedFloat32Array = PackedFloat32Array()
 var _impact_max: PackedFloat32Array = PackedFloat32Array()
 var _impact_mats: Array[ShaderMaterial] = []
+var _vol_exp_sprites: Array[Sprite2D] = []
+var _vol_exp_life: PackedFloat32Array = PackedFloat32Array()
+var _vol_exp_max: PackedFloat32Array = PackedFloat32Array()
+var _vol_exp_mats: Array[ShaderMaterial] = []
 var _arc_x0: PackedFloat32Array = PackedFloat32Array()
 var _arc_y0: PackedFloat32Array = PackedFloat32Array()
 var _arc_x1: PackedFloat32Array = PackedFloat32Array()
@@ -108,6 +113,7 @@ var _mat_impact: ShaderMaterial
 var _mat_brim: ShaderMaterial
 var _mat_cracks: ShaderMaterial
 var _mat_ritual_ring: ShaderMaterial
+var _mat_circle: ShaderMaterial
 var _mat_boss_emerge: ShaderMaterial
 var _mat_laser: ShaderMaterial
 var _laser: Sprite2D
@@ -192,6 +198,8 @@ func _ready() -> void:
 	_circle = Sprite2D.new()
 	_circle.z_index = -8
 	_circle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mat_circle = _mat("res://assets/shaders/cinder_circle.gdshader")
+	_circle.material = _mat_circle
 	_circle.visible = false
 	world_root.add_child(_circle)
 	_ritual_ring = Sprite2D.new()
@@ -263,6 +271,8 @@ func _ready() -> void:
 	_spark_life.resize(SPARK_CAP)
 	_impact_life.resize(IMPACT_CAP)
 	_impact_max.resize(IMPACT_CAP)
+	_vol_exp_life.resize(VOL_EXP_CAP)
+	_vol_exp_max.resize(VOL_EXP_CAP)
 	_geyser_life.resize(GEYSER_CAP)
 	_geyser_max.resize(GEYSER_CAP)
 	_arc_x0.resize(ARC_CAP)
@@ -293,6 +303,17 @@ func _ready() -> void:
 		world_root.add_child(impact)
 		_impact_sprites.append(impact)
 		_impact_mats.append(imat)
+	for _v: int in VOL_EXP_CAP:
+		var vexp := Sprite2D.new()
+		vexp.z_index = 9
+		vexp.visible = false
+		vexp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		vexp.texture = _placeholder(Color(1, 1, 1, 1), 64)
+		var vmat: ShaderMaterial = _mat_lut("res://assets/shaders/volatile_explode.gdshader")
+		vexp.material = vmat
+		world_root.add_child(vexp)
+		_vol_exp_sprites.append(vexp)
+		_vol_exp_mats.append(vmat)
 	for _g: int in GEYSER_CAP:
 		var gg := Sprite2D.new()
 		gg.z_index = 1
@@ -550,12 +571,19 @@ func _sync_circle(
 		and Vector2(world.player.x, world.player.y).distance_to(Vector2(world.teleporter_x, world.teleporter_y))
 		<= tel_r
 	)
+	var pal: Dictionary = _biome_circle_palette(theme)
 	var circle_id: String = ArenaBiome.env_id(theme, "circle")
 	if not tel_hidden and UiAtlas.env_has(circle_id):
-		_circle.texture = UiAtlas.env_frame(circle_id)
+		var circle_img: ImageTexture = UiAtlas.env_image(circle_id)
+		_circle.texture = circle_img if circle_img != null else UiAtlas.env_frame(circle_id)
 		_circle.visible = true
 		_circle.position = Vector2(world.teleporter_x, world.teleporter_y)
 		_fit_sprite(_circle, tel_r * 2.0, tel_r * 2.0)
+		_circle.material = null if reduce_vfx else _mat_circle
+		if not reduce_vfx and _mat_circle != null:
+			_mat_circle.set_shader_parameter("u_rune_dim", pal["deep"])
+			_mat_circle.set_shader_parameter("u_rune_hot", pal["hot"])
+			_mat_circle.set_shader_parameter("u_use_chroma", 1.0)
 	else:
 		_circle.visible = false
 	var style: float = _stage_shader_style(stage_id, biome)
@@ -582,6 +610,10 @@ func _sync_circle(
 			_mat_ritual_ring.set_shader_parameter("u_active", active_v)
 			_mat_ritual_ring.set_shader_parameter("u_style", style)
 			_mat_ritual_ring.set_shader_parameter("u_tier_pulse", 0.0 if reduce_vfx else tier_pulse_v)
+			_mat_ritual_ring.set_shader_parameter("u_use_custom_palette", 1.0)
+			_mat_ritual_ring.set_shader_parameter("u_col_dim", pal["deep"])
+			_mat_ritual_ring.set_shader_parameter("u_col_mid", pal["mid"])
+			_mat_ritual_ring.set_shader_parameter("u_col_hot", pal["core"])
 	var boss_summoned: bool = world.teleporter_state == &"done" or world.boss_spawned
 	var boss_dead: bool = world.boss_defeated or (world.boss_spawned and world.counts_boss == 0)
 	var cracks_on: bool = not reduce_vfx and (charging or boss_summoned)
@@ -621,6 +653,11 @@ func _sync_circle(
 				_mat_cracks.set_shader_parameter("u_seed", float(world.stage_gen) * 1.73 + 1.0)
 				_mat_cracks.set_shader_parameter("u_boss_active", 1.0 if (boss_summoned and not boss_dead) else 0.0)
 				_mat_cracks.set_shader_parameter("u_cooled", _cracks_cooled)
+				_mat_cracks.set_shader_parameter("u_col_crust", pal["crust"])
+				_mat_cracks.set_shader_parameter("u_col_deep", pal["deep"])
+				_mat_cracks.set_shader_parameter("u_col_mid", pal["mid"])
+				_mat_cracks.set_shader_parameter("u_col_hot", pal["hot"])
+				_mat_cracks.set_shader_parameter("u_col_core", pal["core"])
 
 
 func _sync_portal(world: SimWorld, _reduce_vfx: bool) -> void:
@@ -964,7 +1001,7 @@ func _sync_hazard_obstacle(
 	spr.z_index = 1
 	var is_frozen: bool = obs.sub_kind == "frozen"
 	var timed: bool = obs.timer > 0.0
-	if is_frozen or timed or theme == "putrid":
+	if is_frozen or timed:
 		spr.remove_meta("env_id")
 		spr.texture = _placeholder(Color.WHITE, 64)
 		var diam: float = maxf(24.0, obs.radius * 2.0)
@@ -1004,7 +1041,7 @@ func _sync_hazard_obstacle(
 	spr.material = hm
 	if hm != null:
 		var player_in: float = 1.0 if Vector2(world.player.x, world.player.y).distance_to(Vector2(obs.x, obs.y)) <= obs.radius + world.player.radius else 0.0
-		var style: float = 2.0 if theme == "glacial" else (1.0 if biome == "rime" else 0.0)
+		var style: float = _hazard_style_for_theme(theme)
 		hm.set_shader_parameter("u_time", world.run_time)
 		hm.set_shader_parameter("u_style", style)
 		hm.set_shader_parameter("u_player_in", player_in)
@@ -1031,10 +1068,16 @@ func _sync_volatile_obstacle(
 	glow.visible = not reduce_vfx
 	glow.position = Vector2(obs.x, obs.y)
 	var primed: bool = obs.state == &"primed"
-	glow.modulate = Color(1.0, 0.85, 0.3, 0.55 if primed else 0.22)
-	glow.scale = Vector2(2.4, 2.4) if primed else Vector2(1.6, 1.6)
-	if primed and int(floor(run_time * 16.0)) % 2 == 0:
-		spr.modulate = Color(1.4, 1.1, 0.6)
+	if primed:
+		var wobble: float = sin(run_time * 36.0 + float(obs.id))
+		spr.scale = Vector2(1.0 + 0.16 * wobble, 1.0 - 0.12 * wobble)
+		glow.modulate = Color(1.0, 0.35, 0.15, 0.55 + 0.25 * absf(wobble))
+		glow.scale = Vector2(4.2, 4.2)
+		if int(floor(run_time * 18.0)) % 2 == 0:
+			spr.modulate = Color(1.55, 1.18, 0.72)
+	else:
+		glow.modulate = Color(1.0, 0.85, 0.3, 0.22)
+		glow.scale = Vector2(1.6, 1.6)
 
 
 func _sync_rift_pillar_obstacle(
@@ -1094,8 +1137,20 @@ func _sync_prop_obstacle(
 	theme: String,
 	reduce_vfx: bool,
 ) -> void:
-	spr.material = null
 	var def: Dictionary = SimObstacles.prop_def(world, obs.sub_kind)
+	var surface: String = String(def.get("surface", ""))
+	if surface != "" and not reduce_vfx:
+		var smat: ShaderMaterial = _slot_mat(_obs_mats, slot, "prop_surface", "res://assets/shaders/prop_surface.gdshader", true)
+		spr.material = smat
+		if smat != null:
+			var pal: Dictionary = _biome_circle_palette(theme)
+			smat.set_shader_parameter("u_time", world.run_time)
+			smat.set_shader_parameter("u_seed", float(obs.id) * 1.37)
+			smat.set_shader_parameter("u_mode", 1.0 if surface == "lava_flow" else 0.0)
+			smat.set_shader_parameter("u_glow_color", pal["hot"])
+			smat.set_shader_parameter("u_reduce", 0.0)
+	else:
+		spr.material = null
 	var env_id: String = String(def.get("sprite", obs.sub_kind))
 	if env_id == "" or not UiAtlas.env_has(env_id):
 		var fb: String = String(def.get("fallbackSprite", ""))
@@ -1115,10 +1170,12 @@ func _sync_prop_obstacle(
 	var near: bool = Vector2(world.player.x, world.player.y).distance_to(Vector2(obs.x, obs.y)) < 170.0
 	spr.modulate = Color("ffe8d0") if near else Color.WHITE
 	var vfx: Dictionary = DictUtil.d(def, "vfx")
-	if String(vfx.get("type", "")) == "chimney_fire":
-		var off_y: float = float(vfx.get("offsetY", -72.0))
-		var vw: float = float(vfx.get("width", 36.0))
-		var vh: float = float(vfx.get("height", 44.0))
+	var vfx_type: String = String(vfx.get("type", ""))
+	if vfx_type == "chimney_fire" or vfx_type == "coil_arc":
+		var off_y: float = float(vfx.get("offsetY", -86.0))
+		var vw: float = float(vfx.get("width", 22.0))
+		var vh: float = float(vfx.get("height", 28.0))
+		var kind_f: float = 1.0 if vfx_type == "coil_arc" else 0.0
 		prop_vfx.visible = true
 		prop_vfx.z_index = 6
 		prop_vfx.position = Vector2(obs.x, obs.y + off_y)
@@ -1129,11 +1186,14 @@ func _sync_prop_obstacle(
 			mat.set_shader_parameter("u_time", world.run_time)
 			mat.set_shader_parameter("u_seed", float(obs.id) * 1.91)
 			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+			mat.set_shader_parameter("u_vfx_kind", kind_f)
 		glow.visible = not reduce_vfx
 		if glow.visible:
-			glow.position = Vector2(obs.x, obs.y + off_y + 10.0)
-			glow.modulate = Color(1.0, 0.48, 0.14, 0.22)
-			glow.scale = Vector2(1.45, 1.45)
+			glow.position = Vector2(obs.x, obs.y + off_y + 6.0)
+			var gcol: Color = _prop_vfx_glow_color(vfx_type)
+			var flicker: float = 0.85 + 0.15 * sin(world.run_time * 5.0 + float(obs.id) * 2.3)
+			glow.modulate = Color(gcol.r, gcol.g, gcol.b, gcol.a * flicker)
+			glow.scale = Vector2(1.25, 1.25)
 	else:
 		prop_vfx.visible = false
 		glow.visible = false
@@ -2284,6 +2344,8 @@ func _shake_for_fx(kind: int, tint: int) -> float:
 			return 5.0
 		FxIds.PARRY_REFLECT:
 			return 4.5
+		FxIds.VOLATILE_EXPLODE:
+			return 7.5
 		FxIds.DEATH:
 			# Enemy kill (0xFFD35A) and noxious pop (0x66FF88) do not shake.
 			if tint == 0xFFD35A or tint == 0x66FF88:
@@ -2352,6 +2414,8 @@ func _consume_fx(app: Node) -> void:
 				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false)
 			FxIds.RELIC_UNLOCKED:
 				_spawn_impact(fx_x, fx_y, 0.0, 48.0, 0.36, false)
+			FxIds.VOLATILE_EXPLODE:
+				_spawn_volatile_explosion(fx_x, fx_y, float(tint), maxf(fx_r, 96.0), 0.52)
 			FxIds.LIGHTNING_WINDUP:
 				pass
 			FxIds.HIT, FxIds.MUZZLE, FxIds.DEATH, FxIds.GEM, FxIds.ESSENCE_PICKUP:
@@ -2586,6 +2650,90 @@ func _step_impacts(dt: float, run_time: float, reduce_vfx: bool) -> void:
 		mat.set_shader_parameter("u_time", run_time)
 		if _impact_life[i] <= 0.0:
 			_impact_sprites[i].visible = false
+	for i: int in VOL_EXP_CAP:
+		if reduce_vfx or _vol_exp_life[i] <= 0.0:
+			_vol_exp_sprites[i].visible = false
+			if reduce_vfx:
+				_vol_exp_life[i] = 0.0
+			continue
+		_vol_exp_life[i] -= dt
+		var vprog: float = 1.0 - clampf(_vol_exp_life[i] / maxf(_vol_exp_max[i], 0.001), 0.0, 1.0)
+		var vmat: ShaderMaterial = _vol_exp_mats[i]
+		if vmat != null:
+			vmat.set_shader_parameter("u_progress", vprog)
+		if _vol_exp_life[i] <= 0.0:
+			_vol_exp_sprites[i].visible = false
+
+
+func _spawn_volatile_explosion(px: float, py: float, style: float, radius: float, duration: float) -> void:
+	var slot: int = 0
+	var best_spent: float = -1.0
+	for i: int in VOL_EXP_CAP:
+		if _vol_exp_life[i] <= 0.0:
+			slot = i
+			break
+		var spent: float = 1.0 - clampf(_vol_exp_life[i] / maxf(_vol_exp_max[i], 0.001), 0.0, 1.0)
+		if spent > best_spent:
+			best_spent = spent
+			slot = i
+	_vol_exp_life[slot] = duration
+	_vol_exp_max[slot] = duration
+	var spr: Sprite2D = _vol_exp_sprites[slot]
+	spr.visible = true
+	spr.position = Vector2(px, py)
+	var span: float = radius * 2.25
+	spr.scale = Vector2(span / 64.0, span / 64.0)
+	var mat: ShaderMaterial = _vol_exp_mats[slot]
+	if mat != null:
+		mat.set_shader_parameter("u_progress", 0.0)
+		mat.set_shader_parameter("u_style", style)
+		mat.set_shader_parameter("u_seed", float(slot) * 3.17 + fmod(absf(px + py), 17.0))
+
+
+func _hazard_style_for_theme(theme: String) -> float:
+	match theme:
+		"rime":
+			return 1.0
+		"glacial":
+			return 2.0
+		"foundry":
+			return 3.0
+		"putrid":
+			return 4.0
+		"aether":
+			return 5.0
+		"prima":
+			return 6.0
+		_:
+			return 0.0
+
+
+func _prop_vfx_kind(vfx_type: String) -> float:
+	match vfx_type:
+		"coil_arc":
+			return 1.0
+		"frost_mist":
+			return 2.0
+		"vitriol_fume":
+			return 3.0
+		"astral_aura":
+			return 4.0
+		_:
+			return 0.0
+
+
+func _prop_vfx_glow_color(vfx_type: String) -> Color:
+	match vfx_type:
+		"coil_arc":
+			return Color(1.0, 0.78, 0.28, 0.24)
+		"frost_mist":
+			return Color(0.55, 0.85, 1.0, 0.18)
+		"vitriol_fume":
+			return Color(0.42, 0.92, 0.45, 0.22)
+		"astral_aura":
+			return Color(0.72, 0.52, 1.0, 0.24)
+		_:
+			return Color(1.0, 0.48, 0.14, 0.24)
 
 
 func _step_geysers(dt: float, run_time: float, reduce_vfx: bool) -> void:
@@ -2651,6 +2799,66 @@ func _stage_shader_style(stage_id: String, biome: String) -> float:
 	if biome == "rime":
 		return 1.0
 	return 0.0
+
+
+func _biome_circle_palette(theme: String) -> Dictionary:
+	match theme:
+		"rime":
+			return {
+				"crust": Color("122030"),
+				"deep": Color("254b73"),
+				"mid": Color("4d9be6"),
+				"hot": Color("8fd3ff"),
+				"core": Color("e6f7ff"),
+			}
+		"glacial":
+			return {
+				"crust": Color("0d1829"),
+				"deep": Color("1e3a5f"),
+				"mid": Color("3882b8"),
+				"hot": Color("6ee2ff"),
+				"core": Color("dcf8ff"),
+			}
+		"foundry":
+			return {
+				"crust": Color("261b14"),
+				"deep": Color("7a4822"),
+				"mid": Color("d98a2b"),
+				"hot": Color("f7c548"),
+				"core": Color("fff2a6"),
+			}
+		"putrid":
+			return {
+				"crust": Color("112418"),
+				"deep": Color("245932"),
+				"mid": Color("4cb852"),
+				"hot": Color("8ce665"),
+				"core": Color("d8ff9e"),
+			}
+		"aether":
+			return {
+				"crust": Color("1c142e"),
+				"deep": Color("4c3180"),
+				"mid": Color("8a63d2"),
+				"hot": Color("c29eff"),
+				"core": Color("f0e4ff"),
+			}
+		"prima":
+			return {
+				"crust": Color("2b1612"),
+				"deep": Color("993d1f"),
+				"mid": Color("e87a24"),
+				"hot": Color("ffb833"),
+				"core": Color("fff3b0"),
+			}
+		_:
+			return {
+				"crust": Color("2e1815"),
+				"deep": Color("9e2835"),
+				"mid": Color("ea4f36"),
+				"hot": Color("f79617"),
+				"core": Color("f9c22b"),
+			}
 
 
 func _slot_mat(

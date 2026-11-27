@@ -1,71 +1,772 @@
 {
   "frames": {
-    "cinder-tile-0": { "x": 5, "y": 5, "w": 64, "h": 64 },
-    "cinder-tile-1": { "x": 75, "y": 5, "w": 64, "h": 64 },
-    "cinder-tile-2": { "x": 145, "y": 5, "w": 64, "h": 64 },
-    "cinder-tile-3": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "cinder-tile-rune-0": { "x": 5, "y": 75, "w": 64, "h": 64 },
-    "cinder-tile-rune-1": { "x": 75, "y": 75, "w": 64, "h": 64 },
-    "cinder-tile-rune-2": { "x": 145, "y": 75, "w": 64, "h": 64 },
-    "cinder-tile-rune-3": { "x": 215, "y": 75, "w": 64, "h": 64 },
-    "cinder-border-h-0": { "x": 285, "y": 5, "w": 64, "h": 34 },
-    "cinder-border-h-1": { "x": 355, "y": 5, "w": 64, "h": 34 },
-    "cinder-border-v-0": { "x": 425, "y": 5, "w": 21, "h": 64 },
-    "cinder-border-v-1": { "x": 450, "y": 5, "w": 21, "h": 64 },
-    "cinder-border-corner-top": { "x": 285, "y": 45, "w": 64, "h": 64 },
-    "cinder-border-corner-bottom": { "x": 355, "y": 45, "w": 64, "h": 64 },
-    "furnace": { "x": 485, "y": 5, "w": 58, "h": 104 },
-    "cinder-hazard-0": { "x": 5, "y": 370, "w": 128, "h": 128 },
-    "cinder-hazard-1": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "cinder-volatile": { "x": 5, "y": 670, "w": 32, "h": 32 },
-    "cinder-circle": { "x": 5, "y": 720, "w": 320, "h": 315 },
-    "cinder-portal": { "x": 5, "y": 1430, "w": 140, "h": 137 },
-
-    "rime-tile-0": { "x": 5, "y": 145, "w": 64, "h": 64 },
-    "rime-tile-1": { "x": 75, "y": 145, "w": 64, "h": 64 },
-    "rime-tile-2": { "x": 145, "y": 145, "w": 64, "h": 64 },
-    "rime-tile-3": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "rime-tile-rune-0": { "x": 5, "y": 215, "w": 64, "h": 64 },
-    "rime-tile-rune-1": { "x": 75, "y": 215, "w": 64, "h": 64 },
-    "rime-tile-rune-2": { "x": 145, "y": 215, "w": 64, "h": 64 },
-    "rime-tile-rune-3": { "x": 145, "y": 215, "w": 64, "h": 64 },
-    "rime-border-h-0": { "x": 285, "y": 145, "w": 64, "h": 34 },
-    "rime-border-h-1": { "x": 355, "y": 145, "w": 64, "h": 34 },
-    "rime-border-v-0": { "x": 425, "y": 145, "w": 21, "h": 64 },
-    "rime-border-v-1": { "x": 425, "y": 215, "w": 21, "h": 64 },
-    "rime-border-corner-top": { "x": 285, "y": 185, "w": 64, "h": 64 },
-    "rime-border-corner-bottom": { "x": 355, "y": 185, "w": 64, "h": 64 },
-    "frozen-bollard": { "x": 485, "y": 145, "w": 56, "h": 104 },
-    "rime-hazard-0": { "x": 5, "y": 520, "w": 128, "h": 128 },
-    "rime-hazard-1": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "rime-volatile": { "x": 50, "y": 670, "w": 32, "h": 32 },
-    "rime-circle": { "x": 5, "y": 1050, "w": 320, "h": 314 },
-    "rime-portal": { "x": 5, "y": 1430, "w": 140, "h": 137 },
-
-    "glacial-tile-0": { "x": 5, "y": 285, "w": 64, "h": 64 },
-    "glacial-tile-1": { "x": 75, "y": 285, "w": 64, "h": 64 },
-    "glacial-tile-2": { "x": 145, "y": 285, "w": 64, "h": 64 },
-    "glacial-tile-3": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-tile-rune-0": { "x": 5, "y": 215, "w": 64, "h": 64 },
-    "glacial-tile-rune-1": { "x": 75, "y": 215, "w": 64, "h": 64 }, 
-    "glacial-tile-rune-2": { "x": 145, "y": 215, "w": 64, "h": 64 },
-    "glacial-tile-rune-3": { "x": 215, "y": 215, "w": 64, "h": 64 },
-    "glacial-border-h-0": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-border-h-1": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-border-v-0": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-border-v-1": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-border-corner-top": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-border-corner-bottom": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-monolith": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-hazard-0": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-hazard-1": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-volatile": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-circle": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "glacial-portal": { "x": 0, "y": 0, "w": 0, "h": 0 },
-
-    "ambient-ash": { "x": 5, "y": 1600, "w": 8, "h": 8 },
-    "ambient-ember": { "x": 15, "y": 1600, "w": 8, "h": 8 },
-    "ambient-snow": { "x": 0, "y": 0, "w": 0, "h": 0 },
-    "ambient-mist": { "x": 0, "y": 0, "w": 0, "h": 0 }
+    "cinder-tile-0": {
+      "x": 5,
+      "y": 5,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-1": {
+      "x": 75,
+      "y": 5,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-2": {
+      "x": 145,
+      "y": 5,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-3": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "cinder-tile-rune-0": {
+      "x": 5,
+      "y": 75,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-rune-1": {
+      "x": 75,
+      "y": 75,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-rune-2": {
+      "x": 145,
+      "y": 75,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-tile-rune-3": {
+      "x": 215,
+      "y": 75,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-border-h-0": {
+      "x": 285,
+      "y": 5,
+      "w": 64,
+      "h": 34
+    },
+    "cinder-border-h-1": {
+      "x": 355,
+      "y": 5,
+      "w": 64,
+      "h": 34
+    },
+    "cinder-border-v-0": {
+      "x": 425,
+      "y": 5,
+      "w": 21,
+      "h": 64
+    },
+    "cinder-border-v-1": {
+      "x": 450,
+      "y": 5,
+      "w": 21,
+      "h": 64
+    },
+    "cinder-border-corner-top": {
+      "x": 285,
+      "y": 45,
+      "w": 64,
+      "h": 64
+    },
+    "cinder-border-corner-bottom": {
+      "x": 355,
+      "y": 45,
+      "w": 64,
+      "h": 64
+    },
+    "furnace": {
+      "x": 485,
+      "y": 5,
+      "w": 58,
+      "h": 104
+    },
+    "cinder-hazard-0": {
+      "x": 5,
+      "y": 370,
+      "w": 128,
+      "h": 128
+    },
+    "cinder-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "cinder-volatile": {
+      "x": 5,
+      "y": 670,
+      "w": 32,
+      "h": 32
+    },
+    "cinder-circle": {
+      "x": 5,
+      "y": 720,
+      "w": 320,
+      "h": 315
+    },
+    "cinder-portal": {
+      "x": 5,
+      "y": 1430,
+      "w": 140,
+      "h": 137
+    },
+    "rime-tile-0": {
+      "x": 5,
+      "y": 145,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-1": {
+      "x": 75,
+      "y": 145,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-2": {
+      "x": 145,
+      "y": 145,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-3": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "rime-tile-rune-0": {
+      "x": 5,
+      "y": 215,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-rune-1": {
+      "x": 75,
+      "y": 215,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-rune-2": {
+      "x": 145,
+      "y": 215,
+      "w": 64,
+      "h": 64
+    },
+    "rime-tile-rune-3": {
+      "x": 145,
+      "y": 215,
+      "w": 64,
+      "h": 64
+    },
+    "rime-border-h-0": {
+      "x": 285,
+      "y": 145,
+      "w": 64,
+      "h": 34
+    },
+    "rime-border-h-1": {
+      "x": 355,
+      "y": 145,
+      "w": 64,
+      "h": 34
+    },
+    "rime-border-v-0": {
+      "x": 425,
+      "y": 145,
+      "w": 21,
+      "h": 64
+    },
+    "rime-border-v-1": {
+      "x": 425,
+      "y": 215,
+      "w": 21,
+      "h": 64
+    },
+    "rime-border-corner-top": {
+      "x": 285,
+      "y": 185,
+      "w": 64,
+      "h": 64
+    },
+    "rime-border-corner-bottom": {
+      "x": 355,
+      "y": 185,
+      "w": 64,
+      "h": 64
+    },
+    "frozen-bollard": {
+      "x": 485,
+      "y": 145,
+      "w": 56,
+      "h": 104
+    },
+    "rime-hazard-0": {
+      "x": 5,
+      "y": 520,
+      "w": 128,
+      "h": 128
+    },
+    "rime-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "rime-volatile": {
+      "x": 50,
+      "y": 670,
+      "w": 32,
+      "h": 32
+    },
+    "rime-circle": {
+      "x": 5,
+      "y": 1050,
+      "w": 320,
+      "h": 314
+    },
+    "rime-portal": {
+      "x": 5,
+      "y": 1430,
+      "w": 140,
+      "h": 137
+    },
+    "glacial-tile-0": {
+      "x": 5,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-1": {
+      "x": 75,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-2": {
+      "x": 145,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-3": {
+      "x": 215,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-rune-0": {
+      "x": 285,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-rune-1": {
+      "x": 355,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-rune-2": {
+      "x": 425,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-tile-rune-3": {
+      "x": 495,
+      "y": 285,
+      "w": 64,
+      "h": 64
+    },
+    "glacial-border-h-0": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-border-h-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-border-v-0": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-border-v-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-border-corner-top": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-border-corner-bottom": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-monolith": {
+      "x": 8,
+      "y": 1624,
+      "w": 58,
+      "h": 104
+    },
+    "glacial-hazard-0": {
+      "x": 134,
+      "y": 1624,
+      "w": 128,
+      "h": 128
+    },
+    "glacial-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "glacial-volatile": {
+      "x": 88,
+      "y": 1624,
+      "w": 36,
+      "h": 36
+    },
+    "glacial-circle": {
+      "x": 424,
+      "y": 1624,
+      "w": 320,
+      "h": 315
+    },
+    "glacial-portal": {
+      "x": 272,
+      "y": 1624,
+      "w": 140,
+      "h": 137
+    },
+    "ambient-ash": {
+      "x": 5,
+      "y": 1600,
+      "w": 8,
+      "h": 8
+    },
+    "ambient-ember": {
+      "x": 15,
+      "y": 1600,
+      "w": 8,
+      "h": 8
+    },
+    "ambient-snow": {
+      "x": 30,
+      "y": 1600,
+      "w": 8,
+      "h": 8
+    },
+    "ambient-mist": {
+      "x": 44,
+      "y": 1600,
+      "w": 16,
+      "h": 16
+    },
+    "foundry-tile-0": {
+      "x": 8,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-1": {
+      "x": 78,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-2": {
+      "x": 148,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-3": {
+      "x": 218,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-rune-0": {
+      "x": 288,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-rune-1": {
+      "x": 358,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-rune-2": {
+      "x": 428,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "foundry-tile-rune-3": {
+      "x": 498,
+      "y": 1948,
+      "w": 64,
+      "h": 64
+    },
+    "copper-coil": {
+      "x": 8,
+      "y": 2020,
+      "w": 58,
+      "h": 104
+    },
+    "foundry-volatile": {
+      "x": 88,
+      "y": 2020,
+      "w": 36,
+      "h": 36
+    },
+    "foundry-hazard-0": {
+      "x": 134,
+      "y": 2020,
+      "w": 128,
+      "h": 128
+    },
+    "foundry-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "foundry-portal": {
+      "x": 272,
+      "y": 2020,
+      "w": 140,
+      "h": 137
+    },
+    "foundry-circle": {
+      "x": 424,
+      "y": 2020,
+      "w": 320,
+      "h": 315
+    },
+    "putrid-tile-0": {
+      "x": 8,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-1": {
+      "x": 78,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-2": {
+      "x": 148,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-3": {
+      "x": 218,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-rune-0": {
+      "x": 288,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-rune-1": {
+      "x": 358,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-rune-2": {
+      "x": 428,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "putrid-tile-rune-3": {
+      "x": 498,
+      "y": 2344,
+      "w": 64,
+      "h": 64
+    },
+    "alchemical-trellis": {
+      "x": 8,
+      "y": 2416,
+      "w": 72,
+      "h": 104
+    },
+    "putrid-volatile": {
+      "x": 88,
+      "y": 2416,
+      "w": 36,
+      "h": 36
+    },
+    "putrid-hazard-0": {
+      "x": 134,
+      "y": 2416,
+      "w": 128,
+      "h": 128
+    },
+    "putrid-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "putrid-portal": {
+      "x": 272,
+      "y": 2416,
+      "w": 140,
+      "h": 137
+    },
+    "putrid-circle": {
+      "x": 424,
+      "y": 2416,
+      "w": 320,
+      "h": 315
+    },
+    "aether-tile-0": {
+      "x": 8,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-1": {
+      "x": 78,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-2": {
+      "x": 148,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-3": {
+      "x": 218,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-rune-0": {
+      "x": 288,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-rune-1": {
+      "x": 358,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-rune-2": {
+      "x": 428,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "aether-tile-rune-3": {
+      "x": 498,
+      "y": 2740,
+      "w": 64,
+      "h": 64
+    },
+    "astral-obelisk": {
+      "x": 8,
+      "y": 2812,
+      "w": 64,
+      "h": 104
+    },
+    "aether-volatile": {
+      "x": 88,
+      "y": 2812,
+      "w": 36,
+      "h": 36
+    },
+    "aether-hazard-0": {
+      "x": 134,
+      "y": 2812,
+      "w": 128,
+      "h": 128
+    },
+    "aether-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "aether-portal": {
+      "x": 272,
+      "y": 2812,
+      "w": 140,
+      "h": 137
+    },
+    "aether-circle": {
+      "x": 424,
+      "y": 2812,
+      "w": 320,
+      "h": 315
+    },
+    "prima-tile-0": {
+      "x": 8,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-1": {
+      "x": 78,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-2": {
+      "x": 148,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-3": {
+      "x": 218,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-rune-0": {
+      "x": 288,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-rune-1": {
+      "x": 358,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-rune-2": {
+      "x": 428,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "prima-tile-rune-3": {
+      "x": 498,
+      "y": 3136,
+      "w": 64,
+      "h": 64
+    },
+    "philosophers-column": {
+      "x": 8,
+      "y": 3208,
+      "w": 58,
+      "h": 104
+    },
+    "prima-volatile": {
+      "x": 88,
+      "y": 3208,
+      "w": 36,
+      "h": 36
+    },
+    "prima-hazard-0": {
+      "x": 134,
+      "y": 3208,
+      "w": 128,
+      "h": 128
+    },
+    "prima-hazard-1": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "prima-portal": {
+      "x": 272,
+      "y": 3208,
+      "w": 140,
+      "h": 137
+    },
+    "prima-circle": {
+      "x": 424,
+      "y": 3208,
+      "w": 320,
+      "h": 315
+    },
+    "slag-spire": {
+      "x": 8,
+      "y": 3548,
+      "w": 60,
+      "h": 96
+    },
+    "magma-crag": {
+      "x": 78,
+      "y": 3548,
+      "w": 62,
+      "h": 104
+    },
+    "frost-spire": {
+      "x": 150,
+      "y": 3548,
+      "w": 60,
+      "h": 100
+    },
+    "glacial-shard": {
+      "x": 220,
+      "y": 3548,
+      "w": 60,
+      "h": 104
+    },
+    "foundry-pylon": {
+      "x": 290,
+      "y": 3548,
+      "w": 60,
+      "h": 96
+    },
+    "putrid-spire": {
+      "x": 360,
+      "y": 3548,
+      "w": 60,
+      "h": 96
+    },
+    "aether-spire": {
+      "x": 430,
+      "y": 3548,
+      "w": 60,
+      "h": 100
+    },
+    "prima-crag": {
+      "x": 500,
+      "y": 3548,
+      "w": 62,
+      "h": 104
+    }
   }
 }

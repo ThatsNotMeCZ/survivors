@@ -144,7 +144,7 @@ func _save_stylebox(id: String, state: String, margins: Dictionary, outset: Dict
 	sb.content_margin_right = pad_lr
 	sb.content_margin_top = pad_tb
 	sb.content_margin_bottom = pad_tb
-	sb.draw_center = true
+	sb.draw_center = (id != "btn-cta")
 	return _save(sb, "%s/styleboxes/%s_%s.tres" % [OUT_ROOT, _safe(id), _safe(state)])
 
 

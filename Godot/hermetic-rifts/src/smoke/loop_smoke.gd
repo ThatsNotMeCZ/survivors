@@ -167,7 +167,7 @@ func _assert_obstacles(world: SimWorld, tag: String) -> void:
 	var exp_prop: int = int(expected.get("prop", expected.get("pillar", 0)))
 	var exp_hazard: int = int(expected.get("hazard", 0))
 	var exp_volatile: int = int(expected.get("volatile", 0))
-	var prop: int = world.obstacles.count_type(&"prop")
+	var prop: int = world.obstacles.count_type(&"prop") + world.obstacles.count_type(&"rift_pillar")
 	var hazard: int = world.obstacles.count_type(&"hazard")
 	var volatile: int = world.obstacles.count_type(&"volatile")
 	if prop != exp_prop or hazard != exp_hazard or volatile != exp_volatile:

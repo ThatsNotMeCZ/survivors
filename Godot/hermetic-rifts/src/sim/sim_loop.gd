@@ -157,6 +157,7 @@ static func begin_stage_by_id(world: SimWorld, target_id: String, next_stage_ind
 	world.teleporter_radius = float(stage.get("teleporterRadius", 160.0))
 	world.teleporter_discovered = false
 	world.teleporter_flawless_hold = true
+	world.teleporter_outside_grace = 0.0
 	world.ritual_tier = 0
 	world.portal_open = false
 	world.portal_hold = 0.0
@@ -204,6 +205,14 @@ static func effective_teleporter_radius(world: SimWorld) -> float:
 	return world.teleporter_radius * (0.78 if world.ascension_tier >= 5 else 1.0)
 
 
+static func _stage_fx_color(world: SimWorld, key: String, fallback: int) -> int:
+	var view: Dictionary = DictUtil.d(current_stage(world), "view")
+	var raw: String = String(view.get(key, "")).trim_prefix("#")
+	if raw.length() >= 6 and raw.is_valid_hex_number(false):
+		return raw.substr(0, 6).hex_to_int()
+	return fallback
+
+
 static func activate_teleporter(world: SimWorld) -> bool:
 	if world.teleporter_state != &"ready":
 		return false
@@ -211,8 +220,9 @@ static func activate_teleporter(world: SimWorld) -> bool:
 	world.teleporter_charge = 0.0
 	world.teleporter_discovered = true
 	world.teleporter_flawless_hold = true
+	world.teleporter_outside_grace = 0.0
 	world.ritual_tier = 0
-	world.fx.emit(FxIds.TELEPORTER_ACTIVATE, world.teleporter_x, world.teleporter_y, 0xE5C878, world.teleporter_radius)
+	world.fx.emit(FxIds.TELEPORTER_ACTIVATE, world.teleporter_x, world.teleporter_y, _stage_fx_color(world, "zone", 0xE5C878), world.teleporter_radius)
 	return true
 
 
@@ -336,24 +346,33 @@ static func _step_teleporter(world: SimWorld, dt: float) -> void:
 	if world.teleporter_state != &"charging":
 		return
 	var eff_r: float = effective_teleporter_radius(world)
-	if dist <= eff_r:
-		world.teleporter_charge += dt * world.stats.circle_charge_rate
-	else:
-		world.teleporter_flawless_hold = false
-		world.teleporter_charge = maxf(0.0, world.teleporter_charge - 0.5 * dt)
 	var hold: float = maxf(world.teleporter_hold, 0.001)
-	var pct: float = world.teleporter_charge / hold
 	var tiers: Array = DictUtil.a(tel_cfg, "ritualTiers")
 	var t1: float = float(tiers[0]) if tiers.size() > 0 else 0.33
 	var t2: float = float(tiers[1]) if tiers.size() > 1 else 0.66
+	if dist <= eff_r:
+		world.teleporter_charge += dt * world.stats.circle_charge_rate
+		world.teleporter_outside_grace = 0.0
+	else:
+		world.teleporter_outside_grace += dt
+		if world.teleporter_outside_grace > float(tel_cfg.get("flawlessGrace", 0.35)):
+			world.teleporter_flawless_hold = false
+		var min_charge: float = 0.0
+		if world.ritual_tier >= 2:
+			min_charge = hold * t2
+		elif world.ritual_tier >= 1:
+			min_charge = hold * t1
+		var decay_rate: float = float(tel_cfg.get("outsideDecayRate", 0.12))
+		world.teleporter_charge = maxf(min_charge, world.teleporter_charge - decay_rate * dt)
+	var pct: float = world.teleporter_charge / hold
 	if pct >= t1 and world.ritual_tier < 1:
 		world.ritual_tier = 1
-		world.fx.emit(FxIds.RITUAL_TIER_1, world.teleporter_x, world.teleporter_y, 0xE5C878, eff_r)
-		world.credits += 35.0 * world.coefficient
+		world.fx.emit(FxIds.RITUAL_TIER_1, world.teleporter_x, world.teleporter_y, _stage_fx_color(world, "zone", 0xE5C878), eff_r)
+		world.credits += float(tel_cfg.get("tier1Credits", 18.0)) * world.coefficient
 	if pct >= t2 and world.ritual_tier < 2:
 		world.ritual_tier = 2
-		world.fx.emit(FxIds.RITUAL_TIER_2, world.teleporter_x, world.teleporter_y, 0xFFB347, eff_r)
-		world.credits += 55.0 * world.coefficient
+		world.fx.emit(FxIds.RITUAL_TIER_2, world.teleporter_x, world.teleporter_y, _stage_fx_color(world, "portal", 0xFFB347), eff_r)
+		world.credits += float(tel_cfg.get("tier2Credits", 28.0)) * world.coefficient
 		var elite_cap: int = int(world.catalog.loop.get("maxElites", 12))
 		if world.counts_elite < elite_cap:
 			var elite_id: String = String(stage.get("elite", ""))
@@ -364,7 +383,7 @@ static func _step_teleporter(world: SimWorld, dt: float) -> void:
 		var pad: float = float(tel_cfg.get("ruptureKnockbackPad", 72.0))
 		var imp: float = float(tel_cfg.get("ruptureKnockbackImpulse", 720.0))
 		var kb_r: float = eff_r + pad
-		world.fx.emit(FxIds.RITUAL_RUPTURE, world.teleporter_x, world.teleporter_y, 0xFFF0B8, kb_r)
+		world.fx.emit(FxIds.RITUAL_RUPTURE, world.teleporter_x, world.teleporter_y, _stage_fx_color(world, "portal", 0xFFF0B8), kb_r)
 		world.hit_stop_remain = maxf(world.hit_stop_remain, float(tel_cfg.get("ruptureHitstop", 0.14)))
 		SimEnemies.knockback_radial(world, world.teleporter_x, world.teleporter_y, kb_r, imp, 0.35, kb_r)
 		world.teleporter_state = &"done"

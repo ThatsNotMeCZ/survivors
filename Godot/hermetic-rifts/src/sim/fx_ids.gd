@@ -44,3 +44,4 @@ const AETHER_BLINK: int = 39
 const SNIPER_TELEGRAPH: int = 40
 const ENEMY_SPIT: int = 41
 const TELEPORTER_ACTIVATE: int = 42
+const VOLATILE_EXPLODE: int = 43

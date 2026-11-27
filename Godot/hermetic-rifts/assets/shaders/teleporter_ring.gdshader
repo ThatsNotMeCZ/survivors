@@ -10,6 +10,10 @@ uniform float u_active : hint_range(0.0, 1.0) = 1.0;
 uniform float u_style : hint_range(0.0, 3.0) = 0.0;
 uniform float u_grid_px : hint_range(32.0, 256.0) = 128.0;
 uniform float u_tier_pulse : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 u_col_dim : source_color = vec4(0.45, 0.22, 0.14, 1.0);
+uniform vec4 u_col_mid : source_color = vec4(0.95, 0.56, 0.14, 1.0);
+uniform vec4 u_col_hot : source_color = vec4(1.0, 0.92, 0.56, 1.0);
+uniform float u_use_custom_palette : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec2 uv = quantize_uv(UV, vec2(u_grid_px));
@@ -21,7 +25,11 @@ void fragment() {
 	vec3 c_dim = vec3(0.45, 0.22, 0.14);
 	vec3 c_mid = vec3(0.95, 0.56, 0.14);
 	vec3 c_hot = vec3(1.0, 0.92, 0.56);
-	if (u_style >= 2.5) {
+	if (u_use_custom_palette > 0.5) {
+		c_dim = u_col_dim.rgb;
+		c_mid = u_col_mid.rgb;
+		c_hot = u_col_hot.rgb;
+	} else if (u_style >= 2.5) {
 		c_dim = vec3(0.28, 0.18, 0.48);
 		c_mid = vec3(0.66, 0.52, 0.95);
 		c_hot = vec3(0.92, 0.85, 1.0);
