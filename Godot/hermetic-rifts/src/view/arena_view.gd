@@ -42,6 +42,7 @@ var _vent_cracks: Array[Sprite2D] = []
 var _vent_crack_mats: Array[ShaderMaterial] = []
 var _vent_overlays: Array[Sprite2D] = []
 var _vent_mats: Array[ShaderMaterial] = []
+var _prop_vfx_sprites: Array[Sprite2D] = []
 var _cleave_grounds: Array[Sprite2D] = []
 var _cleave_ground_mats: Array[ShaderMaterial] = []
 var _cleave_overlays: Array[Sprite2D] = []
@@ -85,6 +86,15 @@ var _arc_life: PackedFloat32Array = PackedFloat32Array()
 var _arc_max: PackedFloat32Array = PackedFloat32Array()
 var _arc_colors: Array[Color] = []
 var _chain_winding_prev: PackedByteArray = PackedByteArray()
+var _lightning_tele_sprites: Array[Sprite2D] = []
+var _lightning_tele_mats: Array[ShaderMaterial] = []
+var _lightning_bolt_sprites: Array[Sprite2D] = []
+var _lightning_bolt_mats: Array[ShaderMaterial] = []
+var _lightning_impact_sprites: Array[Sprite2D] = []
+var _lightning_impact_life: PackedFloat32Array = PackedFloat32Array()
+var _relic_caskets: Array[Sprite2D] = []
+var _relic_icons: Array[Sprite2D] = []
+var _relic_labels: Array[Label] = []
 var _enemy_last_x: PackedFloat32Array = PackedFloat32Array()
 var _enemy_last_y: PackedFloat32Array = PackedFloat32Array()
 var _enemy_anim: PackedStringArray = PackedStringArray()
@@ -426,9 +436,13 @@ func _sync(world: SimWorld, dt: float, reduce_vfx: bool, screenshake: bool) -> v
 	_sync_boss_dash_telegraph(world, reduce_vfx)
 	_sync_gems(world)
 	_sync_lores(world)
+	_sync_relic_pickups(world)
+	_sync_lightning_telegraphs(world, reduce_vfx)
+	_sync_lightning_bolts(world, reduce_vfx)
 	_step_ghosts(dt)
 	_step_sparks(dt)
 	_step_impacts(dt, world.run_time, reduce_vfx)
+	_step_lightning_impacts(dt)
 	_step_geysers(dt, world.run_time, reduce_vfx)
 	_step_arcs(dt)
 	queue_redraw()
@@ -708,6 +722,13 @@ func _sync_obstacles(world: SimWorld, biome: String, theme: String, reduce_vfx: 
 		world_root.add_child(vent_ov)
 		_vent_overlays.append(vent_ov)
 		_vent_mats.append(vmat)
+		var prop_vfx := Sprite2D.new()
+		prop_vfx.texture = _placeholder(Color.WHITE, 64)
+		prop_vfx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		prop_vfx.z_index = 6
+		prop_vfx.visible = false
+		world_root.add_child(prop_vfx)
+		_prop_vfx_sprites.append(prop_vfx)
 	var hazard_frame: int = 0 if int(floor(world.run_time / 0.45)) % 2 == 0 else 1
 	var vent_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "alchemicalVent")
 	var ob_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "siphonObelisk")
@@ -717,16 +738,20 @@ func _sync_obstacles(world: SimWorld, biome: String, theme: String, reduce_vfx: 
 		var glow: Sprite2D = _volatile_glows[i]
 		var vent_crack: Sprite2D = _vent_cracks[i]
 		var vent_ov: Sprite2D = _vent_overlays[i]
+		var prop_vfx: Sprite2D = _prop_vfx_sprites[i]
 		if world.obstacles.alive[i] == 0:
 			spr.visible = false
 			glow.visible = false
 			vent_crack.visible = false
 			vent_ov.visible = false
+			prop_vfx.visible = false
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
 		if obs.type != &"vent":
 			vent_crack.visible = false
 			vent_ov.visible = false
+		if obs.type != &"prop":
+			prop_vfx.visible = false
 		spr.visible = true
 		spr.position = Vector2(obs.x, obs.y)
 		spr.centered = true
@@ -736,8 +761,6 @@ func _sync_obstacles(world: SimWorld, biome: String, theme: String, reduce_vfx: 
 		spr.scale = Vector2.ONE
 		if obs.type == &"vent":
 			_sync_vent_obstacle(spr, glow, vent_crack, _vent_crack_mats[i], vent_ov, _vent_mats[i], i, obs, vent_cfg, world.run_time, reduce_vfx)
-		elif obs.type == &"conduit":
-			_sync_conduit_obstacle(spr, glow, i, obs, world.run_time, reduce_vfx)
 		elif obs.type == &"obelisk":
 			_sync_obelisk_obstacle(spr, glow, i, obs, ob_cfg, world.run_time, reduce_vfx)
 		elif obs.type == &"geode":
@@ -748,8 +771,12 @@ func _sync_obstacles(world: SimWorld, biome: String, theme: String, reduce_vfx: 
 			_sync_hazard_obstacle(spr, glow, i, obs, world, biome, theme, hazard_frame, reduce_vfx)
 		elif obs.type == &"volatile":
 			_sync_volatile_obstacle(spr, glow, obs, theme, world.run_time, reduce_vfx)
+		elif obs.type == &"rift_pillar":
+			_sync_rift_pillar_obstacle(spr, glow, obs, world.run_time, reduce_vfx)
+		elif obs.type == &"seal_anchor":
+			_sync_seal_anchor_obstacle(spr, glow, obs, world.run_time, reduce_vfx)
 		else:
-			_sync_pillar_obstacle(spr, glow, obs, theme, world.player.x, world.player.y)
+			_sync_prop_obstacle(spr, glow, prop_vfx, i, obs, world, theme, reduce_vfx)
 
 
 func _sync_vent_obstacle(
@@ -818,32 +845,6 @@ func _sync_vent_obstacle(
 			ov_mat.set_shader_parameter("u_layer", 1.0)
 	else:
 		vent_ov.visible = false
-
-
-func _sync_conduit_obstacle(
-	spr: Sprite2D,
-	glow: Sprite2D,
-	slot: int,
-	obs: SimObstacle,
-	run_time: float,
-	reduce_vfx: bool,
-) -> void:
-	spr.remove_meta("env_id")
-	spr.texture = UiAtlas.generated_tex("env/env-conduit-base.png", 32, Color("5ec8d4"))
-	spr.z_index = 5
-	_apply_pillar_origin(spr, obs.radius, float(spr.texture.get_height()))
-	var mat: ShaderMaterial = _slot_mat(_obs_mats, slot, "conduit", "res://assets/shaders/conduit_charge.gdshader", true)
-	spr.material = mat
-	if mat != null:
-		mat.set_shader_parameter("u_mask_tex", UiAtlas.generated_tex("env/env-conduit-mask.png", 32, Color.BLACK))
-		mat.set_shader_parameter("u_charges", float(obs.charges))
-		mat.set_shader_parameter("u_depleted", 1.0 if obs.state == &"depleted" else 0.0)
-		mat.set_shader_parameter("u_time", run_time)
-	glow.visible = not reduce_vfx and obs.state != &"depleted" and obs.charges > 0
-	if glow.visible:
-		glow.position = Vector2(obs.x, obs.y)
-		glow.modulate = Color(0.35, 0.88, 1.0, 0.16 + 0.14 * float(obs.charges))
-		glow.scale = Vector2(1.4 + 0.25 * float(obs.charges), 1.4 + 0.25 * float(obs.charges))
 
 
 func _sync_obelisk_obstacle(
@@ -1036,17 +1037,74 @@ func _sync_volatile_obstacle(
 		spr.modulate = Color(1.4, 1.1, 0.6)
 
 
-func _sync_pillar_obstacle(
+func _sync_rift_pillar_obstacle(
 	spr: Sprite2D,
 	glow: Sprite2D,
 	obs: SimObstacle,
+	run_time: float,
+	reduce_vfx: bool,
+) -> void:
+	spr.remove_meta("env_id")
+	spr.material = null
+	var frame_idx: int = 0
+	var gcol := Color("f5d76e")
+	if obs.state == &"rift_open":
+		frame_idx = 1
+		gcol = Color("77ffff")
+	elif obs.state == &"cleared":
+		frame_idx = 2
+	spr.texture = UiAtlas.generated_frame("env/rift-pillar.png", 32, 48, frame_idx, gcol)
+	spr.z_index = 5
+	_apply_pillar_origin(spr, obs.radius, 48.0)
+	glow.visible = not reduce_vfx and obs.state != &"cleared"
+	if glow.visible:
+		glow.position = Vector2(obs.x, obs.y)
+		var pulse: float = 0.30 + 0.12 * sin(run_time * 5.0)
+		glow.modulate = Color(gcol.r, gcol.g, gcol.b, pulse)
+		glow.scale = Vector2(2.2, 2.2) if obs.state == &"rift_open" else Vector2(1.7, 1.7)
+
+
+func _sync_seal_anchor_obstacle(
+	spr: Sprite2D,
+	glow: Sprite2D,
+	obs: SimObstacle,
+	run_time: float,
+	reduce_vfx: bool,
+) -> void:
+	spr.remove_meta("env_id")
+	spr.material = null
+	var intact: bool = obs.state == &"intact"
+	spr.texture = UiAtlas.generated_frame("env/rift-seal-anchor.png", 16, 16, 0 if intact else 1, Color("77ffff"))
+	spr.z_index = 4 if intact else 1
+	spr.scale = Vector2(1.5, 1.5)
+	glow.visible = not reduce_vfx and intact
+	if glow.visible:
+		glow.position = Vector2(obs.x, obs.y)
+		glow.modulate = Color(0.47, 1.0, 1.0, 0.32 + 0.10 * sin(run_time * 6.0))
+		glow.scale = Vector2(1.3, 1.3)
+
+
+func _sync_prop_obstacle(
+	spr: Sprite2D,
+	glow: Sprite2D,
+	prop_vfx: Sprite2D,
+	slot: int,
+	obs: SimObstacle,
+	world: SimWorld,
 	theme: String,
-	px: float,
-	py: float,
+	reduce_vfx: bool,
 ) -> void:
 	spr.material = null
-	glow.visible = false
-	var env_id: String = ArenaBiome.env_id(theme, "pillar")
+	var def: Dictionary = SimObstacles.prop_def(world, obs.sub_kind)
+	var env_id: String = String(def.get("sprite", obs.sub_kind))
+	if env_id == "" or not UiAtlas.env_has(env_id):
+		var fb: String = String(def.get("fallbackSprite", ""))
+		if fb != "" and UiAtlas.env_has(fb):
+			env_id = fb
+		elif theme == "rime" or theme == "glacial" or theme == "aether":
+			env_id = "frozen-bollard"
+		else:
+			env_id = "furnace"
 	if str(spr.get_meta("env_id", "")) != env_id:
 		spr.set_meta("env_id", env_id)
 		spr.texture = UiAtlas.env_frame(env_id) if UiAtlas.env_has(env_id) else _placeholder(Color(0.35, 0.28, 0.22), int(obs.radius * 2.0))
@@ -1054,8 +1112,31 @@ func _sync_pillar_obstacle(
 	var env_size: Vector2 = UiAtlas.env_rect(env_id).size
 	var th: float = maxf(1.0, env_size.y if env_size.y > 0.0 else (float(spr.texture.get_height()) if spr.texture != null else 48.0))
 	_apply_pillar_origin(spr, obs.radius, th)
-	var near: bool = Vector2(px, py).distance_to(Vector2(obs.x, obs.y)) < 170.0
+	var near: bool = Vector2(world.player.x, world.player.y).distance_to(Vector2(obs.x, obs.y)) < 170.0
 	spr.modulate = Color("ffe8d0") if near else Color.WHITE
+	var vfx: Dictionary = DictUtil.d(def, "vfx")
+	if String(vfx.get("type", "")) == "chimney_fire":
+		var off_y: float = float(vfx.get("offsetY", -72.0))
+		var vw: float = float(vfx.get("width", 36.0))
+		var vh: float = float(vfx.get("height", 44.0))
+		prop_vfx.visible = true
+		prop_vfx.z_index = 6
+		prop_vfx.position = Vector2(obs.x, obs.y + off_y)
+		prop_vfx.scale = Vector2(vw / 64.0, vh / 64.0)
+		var mat: ShaderMaterial = _slot_mat(_obs_mats, slot, "furnace_fire", "res://assets/shaders/furnace_fire.gdshader", true)
+		prop_vfx.material = mat
+		if mat != null:
+			mat.set_shader_parameter("u_time", world.run_time)
+			mat.set_shader_parameter("u_seed", float(obs.id) * 1.91)
+			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+		glow.visible = not reduce_vfx
+		if glow.visible:
+			glow.position = Vector2(obs.x, obs.y + off_y + 10.0)
+			glow.modulate = Color(1.0, 0.48, 0.14, 0.22)
+			glow.scale = Vector2(1.45, 1.45)
+	else:
+		prop_vfx.visible = false
+		glow.visible = false
 
 
 func _sync_fodder(world: SimWorld) -> void:
@@ -1158,8 +1239,6 @@ func _sync_elites(world: SimWorld, reduce_vfx: bool) -> void:
 			and world.enemies.affix[i] == "chain_lightning"
 			and world.enemies.chain_cd[i] < 0.0
 		)
-		if _chain_winding_prev[i] != 0 and not winding_chain and world.enemies.ai_state[i] != EnemyPool.AI_STATE_STUN:
-			_emit_chain_lightning_arcs(world, i)
 		_chain_winding_prev[i] = 1 if winding_chain else 0
 		if world.enemies.role[i] == EnemyPool.ROLE_FODDER:
 			continue
@@ -1179,7 +1258,7 @@ func _sync_elites(world: SimWorld, reduce_vfx: bool) -> void:
 		_enemy_last_x[i] = world.enemies.x[i]
 		_enemy_last_y[i] = world.enemies.y[i]
 		var def_id: String = world.enemies.def_id[i]
-		var is_cleaver: bool = def_id == "ember-chaser" or def_id == "frost-warden"
+		var is_cleaver: bool = def_id == "ember-chaser" or def_id == "frost-warden" or def_id == "rift-guardian"
 		var attacking: bool = world.enemies.attack_remain[i] > 0.0 or world.enemies.windup[i] > 0.0
 		var anim: String = world.enemies.anim_name[i]
 		if is_cleaver and attacking and anim == "":
@@ -1307,7 +1386,8 @@ func _sync_cleave_fx(world: SimWorld, dt: float, reduce_vfx: bool) -> void:
 			ospr.visible = false
 			continue
 		var ai: Dictionary = DictUtil.d(world.catalog.entity(def_id), "ai")
-		if String(ai.get("type", "")) != "cleaver":
+		var ai_t: String = String(ai.get("type", ""))
+		if ai_t != "cleaver" and not (ai_t == "rift_warden" and world.enemies.anim_name[i] != "attack-nova"):
 			_cleave_tail[i] = 0.0
 			gspr.visible = false
 			ospr.visible = false
@@ -1321,7 +1401,7 @@ func _sync_cleave_fx(world: SimWorld, dt: float, reduce_vfx: bool) -> void:
 		var base_ang: float = atan2(ady, adx) if alen > 0.001 else (PI if world.enemies.facing[i] == 255 else 0.0)
 		if world.enemies.windup[i] > 0.0:
 			st = 1.0
-			var tdur: float = maxf(float(ai.get("windup", 0.65)), 0.001)
+			var tdur: float = maxf(float(ai.get("cleaveWindup", ai.get("windup", 0.65))), 0.001)
 			prog = 1.0 - clampf(world.enemies.windup[i] / tdur, 0.0, 1.0)
 			_cleave_tail[i] = 0.0
 			_cleave_last_ang[i] = base_ang
@@ -1344,8 +1424,8 @@ func _sync_cleave_fx(world: SimWorld, dt: float, reduce_vfx: bool) -> void:
 			gspr.visible = false
 			ospr.visible = false
 			continue
-		var slash_r: float = float(ai.get("slashRadius", 88.0))
-		var arc_deg: float = float(ai.get("arcDeg", 120.0))
+		var slash_r: float = float(ai.get("cleaveRadius", ai.get("slashRadius", 88.0)))
+		var arc_deg: float = float(ai.get("cleaveAngle", ai.get("arcDeg", 120.0)))
 		var quad_d: float = slash_r * 2.0
 		var sc: float = quad_d / 64.0
 		var kind_val: float = 1.0 if String(ai.get("fx", "ember")) == "rime" else 0.0
@@ -1419,7 +1499,7 @@ func _emit_chain_lightning_arcs(world: SimWorld, idx: int) -> void:
 		if world.obstacles.alive[o] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[o]
-		if obs.type != &"conduit" and obs.type != &"volatile":
+		if obs.type != &"volatile":
 			continue
 		var d2: float = (obs.x - bx) * (obs.x - bx) + (obs.y - by) * (obs.y - by)
 		if d2 <= best_d2:
@@ -1633,6 +1713,30 @@ func _sync_zones(world: SimWorld, reduce_vfx: bool) -> void:
 				sm_hex.set_shader_parameter("u_seed", float(i + 1) * 3.83)
 				sm_hex.set_shader_parameter("u_quad_px", Vector2(span_x, span_x))
 				sm_hex.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+		elif k == ZonePool.ZONE_CALTROP:
+			spr.material = null
+			spr.texture = UiAtlas.item_tex("quicksilver-caltrops")
+			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
+			spr.scale = Vector2(0.75, 0.75)
+			spr.z_index = 2
+			spr.modulate = Color(1.0, 1.0, 1.0, 0.92 if world.zones.remain[i] > 0.6 else 0.5)
+		elif k == ZonePool.ZONE_PHOSPHOR_BLAST:
+			var sm_pg: ShaderMaterial = _slot_mat(_zone_mats, i, "shock", "res://assets/shaders/boss_shockwave.gdshader", true)
+			spr.material = sm_pg
+			spr.texture = _placeholder(Color.WHITE, 64)
+			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
+			var span_pg: float = maxf(world.zones.radius[i] * 2.0, 32.0)
+			spr.scale = Vector2(span_pg / 64.0, span_pg / 64.0)
+			spr.z_index = 3
+			spr.modulate = Color("f5d76e")
+			if sm_pg != null:
+				sm_pg.set_shader_parameter("u_progress", clampf(0.2 + progress * 0.8, 0.0, 1.0))
+				sm_pg.set_shader_parameter("u_thickness", 0.16)
+				sm_pg.set_shader_parameter("u_style", 0.0)
+				sm_pg.set_shader_parameter("u_time", world.run_time)
+				sm_pg.set_shader_parameter("u_seed", float(i + 1) * 6.13)
+				sm_pg.set_shader_parameter("u_quad_px", Vector2(span_pg, span_pg))
+				sm_pg.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
 		else:
 			var im: ShaderMaterial = _slot_mat(_zone_mats, i, "impact", "res://assets/shaders/skill_impact.gdshader", true)
 			spr.material = im
@@ -1858,7 +1962,7 @@ func _pulse_pillar_projections(world: SimWorld, px: float, py: float) -> Array[P
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
-		if obs.type != &"pillar":
+		if not SimObstacles.blocks_los(world, obs):
 			continue
 		var mat_i: int = slot >> 2
 		var col: int = slot & 3
@@ -1999,6 +2103,10 @@ func _draw_player_buff_rings(world: SimWorld) -> void:
 
 func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 	var geode_dur: float = maxf(float(DictUtil.d(world.catalog.loop, "mercuryGeode").get("collapseDuration", 12.0)), 0.001)
+	var pillars: Dictionary = {}
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] != 0 and world.obstacles.items[i].type == &"rift_pillar":
+			pillars[world.obstacles.items[i].id] = Vector2(world.obstacles.items[i].x, world.obstacles.items[i].y)
 	for i: int in world.obstacles.cap:
 		if world.obstacles.alive[i] == 0:
 			continue
@@ -2008,6 +2116,9 @@ func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 			var frac: float = clampf(obs.collapse_timer / geode_dur, 0.0, 1.0)
 			var gcol := Color("ff5533") if obs.collapse_timer < 4.0 and flash else Color("7ad4ff")
 			draw_arc(opos, obs.radius + 8.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 20, gcol, 2.0)
+		elif obs.type == &"seal_anchor" and obs.state == &"intact" and pillars.has(obs.parent_id):
+			var ppos: Vector2 = pillars[obs.parent_id]
+			draw_dashed_line(opos, ppos, Color("5ec8d4") if not flash else Color("77ffff"), 1.0, 6.0)
 
 
 func _draw_zone_telegraphs(world: SimWorld, _flash: bool) -> void:
@@ -2042,7 +2153,6 @@ func _draw_boss_dash_telegraph(_world: SimWorld, _flash: bool) -> void:
 
 func _draw_enemy_telegraphs(world: SimWorld, line: Color, flash: bool) -> void:
 	var pop: float = float(DictUtil.d(world.catalog.loop, "noxious").get("popRadius", 48.0))
-	var chain_range: float = float(DictUtil.d(world.catalog.loop, "chainLightning").get("range", 230.0))
 	for i: int in world.enemies.cap:
 		if world.enemies.alive[i] == 0:
 			continue
@@ -2055,10 +2165,16 @@ func _draw_enemy_telegraphs(world: SimWorld, line: Color, flash: bool) -> void:
 			for s: int in 3:
 				var sa: float = star_ang + float(s) * (TAU / 3.0)
 				draw_circle(head_pos + Vector2(cos(sa) * 7.0, sin(sa) * 3.0), 2.0, Color("ffe870"))
-		if world.enemies.role[i] == EnemyPool.ROLE_ELITE and world.enemies.affix[i] == "chain_lightning" and world.enemies.chain_cd[i] < 0.0:
-			var c_col := Color("fff4a8") if flash else Color("5ad4ff")
-			draw_arc(epos, chain_range, 0.0, TAU, 32, Color(c_col.r, c_col.g, c_col.b, 0.38), 1.5)
-			draw_line(epos, Vector2(world.enemies.aim_x[i], world.enemies.aim_y[i]), c_col, 2.0)
+		if world.enemies.role[i] == EnemyPool.ROLE_ELITE and world.enemies.affix[i] == "chain_lightning":
+			var orbit_r: float = world.enemies.radius[i] + 4.0
+			for sp: int in 3:
+				var sang: float = world.run_time * 4.5 + float(sp) * (TAU / 3.0)
+				var sp_pos := epos + Vector2(floor(cos(sang) * orbit_r), floor(sin(sang) * orbit_r))
+				draw_rect(Rect2(sp_pos - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("77ffff") if (sp % 2 == 0 or flash) else Color("5ec8d4"), true)
+			if world.enemies.chain_cd[i] < 0.0:
+				var tpos := Vector2(world.enemies.aim_x[i], world.enemies.aim_y[i])
+				var c_col := Color("f5d76e") if flash else Color("5ec8d4")
+				draw_dashed_line(epos, tpos, Color(c_col.r, c_col.g, c_col.b, 0.72), 1.0, 5.0)
 		var def_id: String = world.enemies.def_id[i]
 		if def_id == "":
 			continue
@@ -2100,7 +2216,10 @@ func _draw_enemy_telegraphs(world: SimWorld, line: Color, flash: bool) -> void:
 			var hcol := Color("e4b8ff") if flash else Color("9855e8")
 			draw_line(epos, tpos, Color(hcol.r, hcol.g, hcol.b, 0.45), 1.5)
 			draw_arc(tpos, hex_r, 0.0, TAU, 20, hcol, 1.5)
-		elif ai_type != "boss" and ai_type != "cleaver":
+		elif ai_type == "rift_warden" and world.enemies.anim_name[i] == "attack-nova":
+			var nr: float = float(ai.get("riftNovaRadius", 110.0))
+			draw_arc(epos, nr, 0.0, TAU, 28, Color("77ffff") if flash else Color("e84a5f"), 2.0)
+		elif ai_type != "boss" and ai_type != "cleaver" and ai_type != "rift_warden":
 			draw_line(epos, Vector2(world.enemies.aim_x[i], world.enemies.aim_y[i]), line, 1.5)
 
 
@@ -2153,8 +2272,6 @@ func _shake_for_fx(kind: int, tint: int) -> float:
 			return 8.5
 		FxIds.CRITICAL_VENT:
 			return 5.5
-		FxIds.CONDUIT_DISCHARGE:
-			return 6.5
 		FxIds.VENT_ERUPT:
 			return 0.0
 		FxIds.BOSS_EMERGE:
@@ -2212,8 +2329,6 @@ func _consume_fx(app: Node) -> void:
 				_spawn_impact(fx_x, fx_y, 1.0, maxf(fx_r, 75.0), 0.45, true)
 			FxIds.CRITICAL_VENT:
 				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 75.0), 0.36, false)
-			FxIds.CONDUIT_DISCHARGE:
-				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.44, false)
 			FxIds.VENT_ERUPT, FxIds.BOSS_EMERGE:
 				pass
 			FxIds.ALCHEMY_FLASH:
@@ -2229,6 +2344,16 @@ func _consume_fx(app: Node) -> void:
 					_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.32, false)
 			FxIds.GEYSER_BURST:
 				_spawn_geyser_burst(fx_x, fx_y, float(tint), maxf(fx_r, 48.0), 0.54)
+			FxIds.LIGHTNING_STRIKE:
+				_spawn_lightning_impact(fx_x, fx_y)
+			FxIds.PHOSPHOR_BLAST:
+				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 55.0), 0.32, false)
+			FxIds.MONOLITH_RIFT_OPENED:
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false)
+			FxIds.RELIC_UNLOCKED:
+				_spawn_impact(fx_x, fx_y, 0.0, 48.0, 0.36, false)
+			FxIds.LIGHTNING_WINDUP:
+				pass
 			FxIds.HIT, FxIds.MUZZLE, FxIds.DEATH, FxIds.GEM, FxIds.ESSENCE_PICKUP:
 				_spawn_spark(fx_x, fx_y, kind, tint)
 	var bus := get_node_or_null("/root/GameAudio")
@@ -2682,3 +2807,153 @@ func _make_prism_texture() -> Texture2D:
 				var c: Color = Color("f0e8ff") if (float(x) < cx and float(y) < cy and d < 0.55) else (Color("a884f3") if float(x) < cx else Color("5ad4ff"))
 				img.set_pixel(x, y, c)
 	return ImageTexture.create_from_image(img)
+
+
+func _sync_lightning_telegraphs(world: SimWorld, reduce_vfx: bool) -> void:
+	var cfg: Dictionary = DictUtil.d(world.catalog.loop, "chainLightning")
+	var windup_dur: float = maxf(float(cfg.get("windupDuration", 0.85)), 0.001)
+	var strike_r: float = float(cfg.get("strikeRadius", 36.0))
+	var quad_px: float = strike_r * 2.0
+	var active: Array[int] = []
+	for i: int in world.enemies.cap:
+		if world.enemies.alive[i] != 0 and world.enemies.role[i] == EnemyPool.ROLE_ELITE and world.enemies.affix[i] == "chain_lightning" and world.enemies.chain_cd[i] < 0.0:
+			active.append(i)
+	while _lightning_tele_sprites.size() < active.size():
+		var spr := Sprite2D.new()
+		spr.texture = _placeholder(Color.WHITE, 64)
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.z_index = 2
+		var mat: ShaderMaterial = _mat_lut("res://assets/shaders/lightning_telegraph.gdshader")
+		spr.material = mat
+		world_root.add_child(spr)
+		_lightning_tele_sprites.append(spr)
+		_lightning_tele_mats.append(mat)
+	for k: int in active.size():
+		var idx: int = active[k]
+		var spr: Sprite2D = _lightning_tele_sprites[k]
+		var mat: ShaderMaterial = _lightning_tele_mats[k]
+		spr.visible = true
+		spr.position = Vector2(world.enemies.aim_x[idx], world.enemies.aim_y[idx])
+		spr.scale = Vector2(quad_px / 64.0, quad_px / 64.0)
+		var prog: float = 1.0 - clampf(-world.enemies.chain_cd[idx] / windup_dur, 0.0, 1.0)
+		if mat != null:
+			mat.set_shader_parameter("u_progress", prog)
+			mat.set_shader_parameter("u_time", world.run_time)
+			mat.set_shader_parameter("u_quad_px", Vector2(quad_px, quad_px))
+			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+	for k: int in range(active.size(), _lightning_tele_sprites.size()):
+		_lightning_tele_sprites[k].visible = false
+
+
+func _sync_lightning_bolts(world: SimWorld, reduce_vfx: bool) -> void:
+	var arcs: Array[Dictionary] = world.lightning_arcs
+	while _lightning_bolt_sprites.size() < arcs.size():
+		var spr := Sprite2D.new()
+		spr.texture = _placeholder(Color.WHITE, 64)
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.z_index = 9
+		var mat: ShaderMaterial = _mat_lut("res://assets/shaders/lightning_bolt.gdshader")
+		spr.material = mat
+		world_root.add_child(spr)
+		_lightning_bolt_sprites.append(spr)
+		_lightning_bolt_mats.append(mat)
+	for i: int in arcs.size():
+		var arc: Dictionary = arcs[i]
+		var p0 := Vector2(float(arc.get("x1", 0.0)), float(arc.get("y1", 0.0)))
+		var p1 := Vector2(float(arc.get("x2", 0.0)), float(arc.get("y2", 0.0)))
+		var diff: Vector2 = p1 - p0
+		var dist: float = maxf(8.0, diff.length())
+		var spr: Sprite2D = _lightning_bolt_sprites[i]
+		var mat: ShaderMaterial = _lightning_bolt_mats[i]
+		spr.visible = true
+		spr.position = (p0 + p1) * 0.5
+		spr.rotation = atan2(diff.y, diff.x)
+		spr.scale = Vector2(dist / 64.0, 24.0 / 64.0)
+		var dur: float = maxf(0.001, float(arc.get("duration", 0.18)))
+		var prog: float = 1.0 - clampf(float(arc.get("remain", 0.0)) / dur, 0.0, 1.0)
+		var tint_i: int = int(arc.get("color", 0x77FFFF))
+		var col := Color(float((tint_i >> 16) & 0xFF) / 255.0, float((tint_i >> 8) & 0xFF) / 255.0, float(tint_i & 0xFF) / 255.0)
+		if mat != null:
+			mat.set_shader_parameter("u_progress", prog)
+			mat.set_shader_parameter("u_seed", float(i + 1) * 3.17 + p0.x * 0.01)
+			mat.set_shader_parameter("u_quad_px", Vector2(dist, 24.0))
+			mat.set_shader_parameter("u_color", Vector3(col.r, col.g, col.b))
+			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+	for i: int in range(arcs.size(), _lightning_bolt_sprites.size()):
+		_lightning_bolt_sprites[i].visible = false
+
+
+func _spawn_lightning_impact(px: float, py: float) -> void:
+	while _lightning_impact_sprites.size() < 12:
+		var spr := Sprite2D.new()
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.z_index = 9
+		spr.visible = false
+		world_root.add_child(spr)
+		_lightning_impact_sprites.append(spr)
+		_lightning_impact_life.append(0.0)
+	for i: int in _lightning_impact_sprites.size():
+		if _lightning_impact_life[i] <= 0.0:
+			_lightning_impact_life[i] = 0.24
+			_lightning_impact_sprites[i].position = Vector2(px, py)
+			_lightning_impact_sprites[i].texture = UiAtlas.generated_frame("vfx/lightning-impact.png", 32, 32, 0, Color("77ffff"))
+			_lightning_impact_sprites[i].visible = true
+			return
+
+
+func _step_lightning_impacts(dt: float) -> void:
+	for i: int in _lightning_impact_sprites.size():
+		if _lightning_impact_life[i] <= 0.0:
+			_lightning_impact_sprites[i].visible = false
+			continue
+		_lightning_impact_life[i] = maxf(0.0, _lightning_impact_life[i] - dt)
+		var prog: float = 1.0 - clampf(_lightning_impact_life[i] / 0.24, 0.0, 1.0)
+		var frame_idx: int = clampi(int(floor(prog * 4.0)), 0, 3)
+		_lightning_impact_sprites[i].texture = UiAtlas.generated_frame("vfx/lightning-impact.png", 32, 32, frame_idx, Color("77ffff"))
+		if _lightning_impact_life[i] <= 0.0:
+			_lightning_impact_sprites[i].visible = false
+
+
+func _sync_relic_pickups(world: SimWorld) -> void:
+	var pickups: Array[Dictionary] = world.relic_pickups
+	while _relic_caskets.size() < pickups.size():
+		var casket := Sprite2D.new()
+		casket.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		casket.z_index = 4
+		world_root.add_child(casket)
+		_relic_caskets.append(casket)
+		var icon := Sprite2D.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.z_index = 5
+		icon.scale = Vector2(0.85, 0.85)
+		world_root.add_child(icon)
+		_relic_icons.append(icon)
+		var lab := Label.new()
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiAtlas.apply_label(lab, UiAtlas.TYPE_MICRO, Color("f5d76e"), 10, true)
+		lab.z_index = 6
+		world_root.add_child(lab)
+		_relic_labels.append(lab)
+	var casket_frame: int = int(floor(world.run_time * 3.0)) % 2
+	var bob: float = sin(world.run_time * 4.0) * 2.0
+	for i: int in pickups.size():
+		var p: Dictionary = pickups[i]
+		var pos := Vector2(float(p.get("x", 0.0)), float(p.get("y", 0.0)))
+		var item_id: String = String(p.get("item_id", "homunculus-sting"))
+		var casket: Sprite2D = _relic_caskets[i]
+		casket.visible = true
+		casket.position = pos + Vector2(0.0, bob)
+		casket.texture = UiAtlas.generated_frame("pickups/relic-pickup.png", 24, 24, casket_frame, Color("f5d76e"))
+		var icon: Sprite2D = _relic_icons[i]
+		icon.visible = true
+		icon.position = pos + Vector2(0.0, -16.0 + bob)
+		icon.texture = UiAtlas.item_tex(item_id)
+		var lab: Label = _relic_labels[i]
+		lab.visible = true
+		lab.text = Loc.item_name(item_id)
+		lab.position = pos + Vector2(-60.0, -40.0 + bob)
+		lab.size = Vector2(120.0, 16.0)
+	for i: int in range(pickups.size(), _relic_caskets.size()):
+		_relic_caskets[i].visible = false
+		_relic_icons[i].visible = false
+		_relic_labels[i].visible = false

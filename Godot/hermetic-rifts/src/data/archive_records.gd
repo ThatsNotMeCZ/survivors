@@ -149,10 +149,92 @@ func set_ascension_tier(tier: int) -> void:
 
 func unlocked_item_ids(catalog: Catalog) -> Array[String]:
 	var ids: Array[String] = []
+	var relics: Dictionary = DictUtil.d(data, "unlockedRelics")
 	for item_def: Dictionary in catalog.items:
-		if meets_unlock(item_def.get("unlock", null)):
-			ids.append(String(item_def.get("id", "")))
+		var iid: String = String(item_def.get("id", ""))
+		if bool(relics.get(iid, false)) or meets_unlock(item_def.get("unlock", null)):
+			ids.append(iid)
 	return ids
+
+
+func unlock_relic(item_id: String) -> bool:
+	if item_id == "":
+		return false
+	var relics: Dictionary = DictUtil.d(data, "unlockedRelics")
+	if bool(relics.get(item_id, false)):
+		return false
+	relics[item_id] = true
+	data["unlockedRelics"] = relics
+	if item_id == "homunculus-sting":
+		data["sealedMonolithPickups"] = maxi(1, int(data.get("sealedMonolithPickups", 0)))
+	save()
+	return true
+
+
+func sync_live_feats(world: SimWorld, catalog: Catalog, save_now: bool = true) -> Array[String]:
+	var newly_unlocked: Array[String] = []
+	if world == null:
+		return newly_unlocked
+	var dirty: bool = false
+	var vents: int = world.player.critical_vent_count if world.player != null else 0
+	if vents > int(data.get("maxCriticalVentsInRun", 0)):
+		data["maxCriticalVentsInRun"] = vents
+		dirty = true
+	var s1_v: Variant = world.get(&"stage1_circle_clear_sec")
+	if s1_v != null and float(s1_v) > 0.0 and float(s1_v) < 9000.0:
+		var prev_s1: Variant = data.get("bestStage1CircleClearSec", null)
+		if prev_s1 == null or float(s1_v) < float(prev_s1):
+			data["bestStage1CircleClearSec"] = float(s1_v)
+			dirty = true
+	var cur_crits: int = maxi(int(_world_prop(world, &"stage_crits", 0)), int(_world_prop(world, &"max_stage_crits_run", 0)))
+	if cur_crits > int(data.get("maxStageCrits", 0)):
+		data["maxStageCrits"] = cur_crits
+		dirty = true
+	var flawless_elites: int = int(_world_prop(world, &"flawless_lightning_elites_run", 0))
+	if flawless_elites > int(data.get("maxFlawlessLightningElitesInRun", 0)):
+		data["maxFlawlessLightningElitesInRun"] = flawless_elites
+		dirty = true
+	var vol_run: int = int(_world_prop(world, &"volatile_elite_kills_run", 0))
+	var vol_synced: int = int(_world_prop(world, &"synced_volatile_elite_kills", 0))
+	if vol_run > vol_synced:
+		data["volatileEliteKills"] = int(data.get("volatileEliteKills", 0)) + (vol_run - vol_synced)
+		if world.get(&"synced_volatile_elite_kills") != null:
+			world.set(&"synced_volatile_elite_kills", vol_run)
+		dirty = true
+	var mono_run: int = int(_world_prop(world, &"sealed_monolith_pickups_run", 0))
+	var mono_synced: int = int(_world_prop(world, &"synced_monolith_pickups", 0))
+	if mono_run > mono_synced:
+		data["sealedMonolithPickups"] = int(data.get("sealedMonolithPickups", 0)) + (mono_run - mono_synced)
+		if world.get(&"synced_monolith_pickups") != null:
+			world.set(&"synced_monolith_pickups", mono_run)
+		dirty = true
+	if bool(_world_prop(world, &"boss_kill_with_3_backfires", false)) and not bool(_world_prop(world, &"synced_boss_3backfires", false)):
+		data["bossKillsWith3Backfires"] = int(data.get("bossKillsWith3Backfires", 0)) + 1
+		if world.get(&"synced_boss_3backfires") != null:
+			world.set(&"synced_boss_3backfires", true)
+		dirty = true
+	if bool(_world_prop(world, &"boss_kill_with_lunar", false)) and not bool(_world_prop(world, &"synced_boss_lunar", false)):
+		data["bossKillsWithLunar"] = int(data.get("bossKillsWithLunar", 0)) + 1
+		if world.get(&"synced_boss_lunar") != null:
+			world.set(&"synced_boss_lunar", true)
+		dirty = true
+	if catalog != null:
+		var relics: Dictionary = DictUtil.d(data, "unlockedRelics")
+		for item_def: Dictionary in catalog.items:
+			var iid: String = String(item_def.get("id", ""))
+			var unlock_v: Variant = item_def.get("unlock", null)
+			if iid == "" or unlock_v == null:
+				continue
+			if bool(relics.get(iid, false)):
+				continue
+			if meets_unlock(unlock_v):
+				relics[iid] = true
+				newly_unlocked.append(iid)
+				dirty = true
+		data["unlockedRelics"] = relics
+	if dirty and save_now:
+		save()
+	return newly_unlocked
 
 
 func collected_lore_ids() -> Array[String]:
@@ -269,6 +351,65 @@ func check_unlock(unlock_v: Variant, catalog: Catalog) -> Dictionary:
 				"progress": prog_asc,
 				"label": label,
 			}
+		"run-critical-vents":
+			var vents: int = int(data.get("maxCriticalVentsInRun", 0))
+			return {
+				"unlocked": vents >= count,
+				"progress": "%d / %d" % [mini(vents, count), count],
+				"label": label,
+			}
+		"stage1-circle-clear-under-sec":
+			var best_v: Variant = data.get("bestStage1CircleClearSec", null)
+			var done_s1: bool = best_v != null and float(best_v) <= float(count)
+			var prog_s1: String = tr("ui.archives.unlock.cleared") if done_s1 else tr("ui.archives.unlock.cleared_none")
+			return {
+				"unlocked": done_s1,
+				"progress": prog_s1,
+				"label": label,
+			}
+		"stage-crits":
+			var crits: int = int(data.get("maxStageCrits", 0))
+			return {
+				"unlocked": crits >= count,
+				"progress": "%d / %d" % [mini(crits, count), count],
+				"label": label,
+			}
+		"volatile-elite-kill":
+			var vek: int = int(data.get("volatileEliteKills", 0))
+			return {
+				"unlocked": vek >= count,
+				"progress": "%d / %d" % [mini(vek, count), count],
+				"label": label,
+			}
+		"sealed-monolith-pickup":
+			var smp: int = int(data.get("sealedMonolithPickups", 0))
+			var unlocked_hm: bool = smp >= count or bool(DictUtil.d(data, "unlockedRelics").get("homunculus-sting", false))
+			return {
+				"unlocked": unlocked_hm,
+				"progress": "%d / %d" % [1 if unlocked_hm else mini(smp, count), count],
+				"label": label,
+			}
+		"run-flawless-lightning-elites":
+			var fle: int = int(data.get("maxFlawlessLightningElitesInRun", 0))
+			return {
+				"unlocked": fle >= count,
+				"progress": "%d / %d" % [mini(fle, count), count],
+				"label": label,
+			}
+		"boss-kill-with-3-backfires":
+			var bk3: int = int(data.get("bossKillsWith3Backfires", 0))
+			return {
+				"unlocked": bk3 >= count,
+				"progress": "%d / %d" % [mini(bk3, count), count],
+				"label": label,
+			}
+		"boss-kill-with-lunar":
+			var bkl: int = int(data.get("bossKillsWithLunar", 0))
+			return {
+				"unlocked": bkl >= count,
+				"progress": "%d / %d" % [mini(bkl, count), count],
+				"label": label,
+			}
 		_:
 			return {"unlocked": true, "progress": tr("ui.archives.unlock.unlocked"), "label": label}
 
@@ -355,6 +496,7 @@ func record_run_end(world: SimWorld, outcome: String) -> void:
 	var obelisks_v: Variant = world.get("obelisks_completed")
 	if obelisks_v != null:
 		data["obeliskClears"] = maxi(0, int(data.get("obeliskClears", 0))) + maxi(0, int(obelisks_v))
+	sync_live_feats(world, world.catalog, false)
 	_record_survivor(world, outcome)
 	var ek: Dictionary = DictUtil.d(data, "entityKills")
 	for id: Variant in world.kills_by_entity.keys():
@@ -529,6 +671,8 @@ func _unlock_label(unlock: Dictionary, catalog: Catalog) -> String:
 		"ascension-clear":
 			var need_tier: int = maxi(1, int(unlock.get("tier", unlock.get("ascensionTier", count))))
 			key = "unlock.ascension-clear.%d" % need_tier
+		"run-critical-vents", "stage1-circle-clear-under-sec", "stage-crits", "volatile-elite-kill", "sealed-monolith-pickup", "run-flawless-lightning-elites", "boss-kill-with-3-backfires", "boss-kill-with-lunar":
+			key = "unlock.%s.%d" % [t, count]
 	var text: String = tr(key)
 	if text == key:
 		var json_label: String = String(unlock.get("label", ""))
@@ -762,6 +906,13 @@ func _backfill_defaults() -> bool:
 		"maxLowHpBossKillsInSingleRun",
 		"obeliskClears",
 		"trueEndings",
+		"maxCriticalVentsInRun",
+		"maxStageCrits",
+		"volatileEliteKills",
+		"sealedMonolithPickups",
+		"maxFlawlessLightningElitesInRun",
+		"bossKillsWith3Backfires",
+		"bossKillsWithLunar",
 	]:
 		if typeof(data.get(int_key, 0)) != TYPE_INT:
 			data[int_key] = int(data.get(int_key, 0))
@@ -773,6 +924,20 @@ func _backfill_defaults() -> bool:
 	data["maxLowHpBossKillsInSingleRun"] = maxi(0, int(data.get("maxLowHpBossKillsInSingleRun", 0)))
 	data["obeliskClears"] = maxi(0, int(data.get("obeliskClears", 0)))
 	data["trueEndings"] = maxi(0, int(data.get("trueEndings", 0)))
+	data["maxCriticalVentsInRun"] = maxi(0, int(data.get("maxCriticalVentsInRun", 0)))
+	data["maxStageCrits"] = maxi(0, int(data.get("maxStageCrits", 0)))
+	data["volatileEliteKills"] = maxi(0, int(data.get("volatileEliteKills", 0)))
+	data["sealedMonolithPickups"] = maxi(0, int(data.get("sealedMonolithPickups", 0)))
+	data["maxFlawlessLightningElitesInRun"] = maxi(0, int(data.get("maxFlawlessLightningElitesInRun", 0)))
+	data["bossKillsWith3Backfires"] = maxi(0, int(data.get("bossKillsWith3Backfires", 0)))
+	data["bossKillsWithLunar"] = maxi(0, int(data.get("bossKillsWithLunar", 0)))
+	var relics_d: Dictionary = DictUtil.d(data, "unlockedRelics")
+	var clean_relics: Dictionary = {}
+	for rid: Variant in relics_d.keys():
+		var r_key: String = String(rid)
+		if r_key != "" and bool(relics_d[rid]):
+			clean_relics[r_key] = true
+	data["unlockedRelics"] = clean_relics
 	var upgrades: Dictionary = DictUtil.d(data, "crucibleUpgrades")
 	var clean_upgrades: Dictionary = {}
 	for uid: Variant in upgrades.keys():
@@ -839,6 +1004,15 @@ static func _empty() -> Dictionary:
 		"maxLowHpBossKillsInSingleRun": 0,
 		"obeliskClears": 0,
 		"trueEndings": 0,
+		"unlockedRelics": {},
+		"maxCriticalVentsInRun": 0,
+		"bestStage1CircleClearSec": null,
+		"maxStageCrits": 0,
+		"volatileEliteKills": 0,
+		"sealedMonolithPickups": 0,
+		"maxFlawlessLightningElitesInRun": 0,
+		"bossKillsWith3Backfires": 0,
+		"bossKillsWithLunar": 0,
 		"bySurvivor": {},
 		"entityKills": {},
 		"entityEncounters": {},

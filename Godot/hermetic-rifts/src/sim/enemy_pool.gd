@@ -59,6 +59,9 @@ var burn_remain: PackedFloat32Array = PackedFloat32Array()
 var burn_dps: PackedFloat32Array = PackedFloat32Array()
 var source_obstacle_id: PackedInt32Array = PackedInt32Array()
 var is_specialist: PackedByteArray = PackedByteArray()
+var is_mini_boss: PackedByteArray = PackedByteArray()
+var bleed_remain: PackedFloat32Array = PackedFloat32Array()
+var bleed_dps: PackedFloat32Array = PackedFloat32Array()
 
 
 static func create(pool_cap: int) -> EnemyPool:
@@ -105,6 +108,9 @@ static func create(pool_cap: int) -> EnemyPool:
 	pool.burn_dps.resize(pool_cap)
 	pool.source_obstacle_id.resize(pool_cap)
 	pool.is_specialist.resize(pool_cap)
+	pool.is_mini_boss.resize(pool_cap)
+	pool.bleed_remain.resize(pool_cap)
+	pool.bleed_dps.resize(pool_cap)
 	pool.clear()
 	return pool
 
@@ -141,6 +147,9 @@ func clear() -> void:
 		burn_dps[i] = 0.0
 		source_obstacle_id[i] = -1
 		is_specialist[i] = 0
+		is_mini_boss[i] = 0
+		bleed_remain[i] = 0.0
+		bleed_dps[i] = 0.0
 
 
 func apply_slow(index: int, mul: float, duration: float) -> void:
@@ -184,3 +193,10 @@ func apply_burn(index: int, dps: float, dur: float) -> void:
 		return
 	burn_dps[index] = maxf(burn_dps[index], dps)
 	burn_remain[index] = maxf(burn_remain[index], dur)
+
+
+func apply_bleed(index: int, dps: float, dur: float) -> void:
+	if index < 0 or index >= cap or alive[index] == 0 or dur <= 0.0 or dps <= 0.0:
+		return
+	bleed_dps[index] += dps
+	bleed_remain[index] = maxf(bleed_remain[index], dur)

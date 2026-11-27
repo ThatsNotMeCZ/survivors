@@ -104,12 +104,28 @@ func _build() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(PANEL_W, 0)
-	_panel.add_theme_stylebox_override("panel", _panel_sb(Color("141016f5"), UiAtlas.BRASS, 2, Vector4(26, 22, 26, 22)))
+	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	center.add_child(_panel)
 
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
-	_panel.add_child(root)
+
+	if UiAtlas.has_frame("archives-panel-ornate"):
+		_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		UiAtlas.mount_fifteen_slice(_panel, "archives-panel-ornate", "idle", "OrnateBg")
+		var pad := MarginContainer.new()
+		pad.add_theme_constant_override("margin_left", 28)
+		pad.add_theme_constant_override("margin_top", 28)
+		pad.add_theme_constant_override("margin_right", 28)
+		pad.add_theme_constant_override("margin_bottom", 26)
+		pad.add_child(root)
+		_panel.add_child(pad)
+	elif UiAtlas.has_frame("archives-info-card"):
+		_panel.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-info-card", "idle", Vector4(26, 22, 26, 22)))
+		_panel.add_child(root)
+	else:
+		_panel.add_theme_stylebox_override("panel", _panel_sb(Color("141016f5"), UiAtlas.BRASS, 2, Vector4(26, 22, 26, 22)))
+		_panel.add_child(root)
 
 	root.add_child(_build_header())
 	root.add_child(_build_seals_bar())
@@ -157,21 +173,42 @@ func _build_header() -> Control:
 
 	var badge_box := PanelContainer.new()
 	badge_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge_box.add_theme_stylebox_override("panel", _panel_sb(Color("1e141a"), UiAtlas.GOLD_MOLTEN, 1, Vector4(16, 10, 16, 10)))
+	badge_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("hud-essence"):
+		badge_box.add_theme_stylebox_override("panel", UiAtlas.nine_slice("hud-essence", "idle", Vector4(22, 10, 22, 10)))
+	elif UiAtlas.has_frame("archives-panel-inset"):
+		badge_box.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(16, 10, 16, 10)))
+	else:
+		badge_box.add_theme_stylebox_override("panel", _panel_sb(Color("1e141a"), UiAtlas.GOLD_MOLTEN, 1, Vector4(16, 10, 16, 10)))
+	var badge_row := HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 8)
+	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	if UiAtlas.has_frame("icon-spark"):
+		badge_row.add_child(UiAtlas.make_icon("icon-spark", 20))
 	_essence_badge = Label.new()
 	_essence_badge.text = tr("ui.crucible.essence").replace("{n}", "0")
 	UiAtlas.apply_label(_essence_badge, UiAtlas.TYPE_DISPLAY, UiAtlas.GOLD_MOLTEN, 18, true)
-	badge_box.add_child(_essence_badge)
+	badge_row.add_child(_essence_badge)
+	badge_box.add_child(badge_row)
 	row.add_child(badge_box)
 	return row
 
 
 func _build_seals_bar() -> Control:
 	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", _panel_sb(Color("1b151de6"), UiAtlas.BRASS_DIM, 1, Vector4(14, 10, 14, 10)))
+	bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-info-card"):
+		bar.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-info-card", "idle", Vector4(18, 14, 18, 14)))
+	elif UiAtlas.has_frame("archives-panel-card"):
+		bar.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(18, 14, 18, 14)))
+	else:
+		bar.add_theme_stylebox_override("panel", _panel_sb(Color("1b151de6"), UiAtlas.BRASS_DIM, 1, Vector4(14, 10, 14, 10)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bar.add_child(row)
+
+	if UiAtlas.has_frame("icon-seal"):
+		row.add_child(UiAtlas.make_icon("icon-seal", 24))
 
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -213,8 +250,13 @@ func _build_footer() -> Control:
 	_refund_btn = Button.new()
 	_refund_btn.name = "RefundBtn"
 	_refund_btn.text = tr("ui.crucible.reset")
-	_refund_btn.custom_minimum_size = Vector2(220, 44)
-	_style_action_btn(_refund_btn, Color("2e181b"), Color("b84444"))
+	_refund_btn.custom_minimum_size = Vector2(236, 48)
+	_refund_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("btn-plaque"):
+		UiAtlas.apply_button_styles(_refund_btn, "btn-plaque")
+		_refund_btn.add_theme_font_size_override("font_size", 13)
+	else:
+		_style_action_btn(_refund_btn, Color("2e181b"), Color("b84444"))
 	_refund_btn.pressed.connect(_on_refund_pressed)
 	row.add_child(_refund_btn)
 
@@ -225,7 +267,8 @@ func _build_footer() -> Control:
 
 	_return_btn = Button.new()
 	_return_btn.text = tr("ui.crucible.back").to_upper()
-	_return_btn.custom_minimum_size = Vector2(180, 44)
+	_return_btn.custom_minimum_size = Vector2(180, 48)
+	_return_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	UiAtlas.apply_button_styles(_return_btn, "btn-plaque")
 	_return_btn.pressed.connect(close)
 	row.add_child(_return_btn)
@@ -253,8 +296,14 @@ func _make_upgrade_card(upg: Dictionary, rec: ArchiveRecords) -> Control:
 
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var border_col: Color = UiAtlas.GOLD_MOLTEN if maxed else (UiAtlas.BRASS if can_afford else UiAtlas.BRASS_DIM)
-	card.add_theme_stylebox_override("panel", _panel_sb(Color("1c161fe6"), border_col, 1, Vector4(14, 12, 14, 12)))
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-panel-card"):
+		var card_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(18, 14, 18, 14))
+		card_sb.modulate_color = Color("fff4d8") if maxed else (Color.WHITE if can_afford else Color(0.84, 0.82, 0.88, 1.0))
+		card.add_theme_stylebox_override("panel", card_sb)
+	else:
+		var border_col: Color = UiAtlas.GOLD_MOLTEN if maxed else (UiAtlas.BRASS if can_afford else UiAtlas.BRASS_DIM)
+		card.add_theme_stylebox_override("panel", _panel_sb(Color("1c161fe6"), border_col, 1, Vector4(14, 12, 14, 12)))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -306,19 +355,33 @@ func _make_upgrade_card(upg: Dictionary, rec: ArchiveRecords) -> Control:
 
 	var btn := Button.new()
 	btn.name = "Buy_%s" % id
-	btn.custom_minimum_size = Vector2(210, 44)
+	btn.custom_minimum_size = Vector2(216, 48)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var use_plaque: bool = UiAtlas.has_frame("btn-plaque")
+	if use_plaque:
+		UiAtlas.apply_button_styles(btn, "btn-plaque")
+		btn.add_theme_font_size_override("font_size", 13)
 	if maxed:
 		btn.text = tr("ui.crucible.maxed")
 		btn.disabled = true
-		_style_action_btn(btn, Color("241e18"), UiAtlas.GOLD_MOLTEN)
+		if use_plaque:
+			btn.modulate = Color("e8d6a8")
+		else:
+			_style_action_btn(btn, Color("241e18"), UiAtlas.GOLD_MOLTEN)
 	elif can_afford:
 		btn.text = tr("ui.crucible.upgrade").replace("{cost}", str(next_cost))
-		_style_action_btn(btn, Color("3c2418"), UiAtlas.GOLD_MOLTEN)
+		if use_plaque:
+			btn.modulate = Color.WHITE
+		else:
+			_style_action_btn(btn, Color("3c2418"), UiAtlas.GOLD_MOLTEN)
 	else:
 		btn.text = tr("ui.crucible.insufficient").replace("{cost}", str(next_cost))
 		btn.disabled = true
-		_style_action_btn(btn, Color("17131a"), Color("4a424d"))
+		if use_plaque:
+			btn.modulate = Color(0.65, 0.62, 0.68, 0.85)
+		else:
+			_style_action_btn(btn, Color("17131a"), Color("4a424d"))
 	var captured_id: String = id
 	var captured_lvl: int = lvl
 	var captured_cost: int = next_cost
@@ -394,6 +457,7 @@ func _refresh_refund(rec: ArchiveRecords, catalog: Catalog) -> void:
 				has_any = true
 				break
 	_refund_btn.disabled = not has_any
+	_refund_btn.modulate = Color("f2b8b8") if has_any else Color(0.65, 0.58, 0.62, 0.72)
 	var base: String = tr("ui.crucible.reset")
 	_refund_btn.text = "%s (100%% · +%d)" % [base, refund] if refund > 0 else base
 
@@ -430,7 +494,29 @@ func _small_btn(txt: String) -> Button:
 	btn.text = txt
 	btn.custom_minimum_size = Vector2(36, 36)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_style_action_btn(btn, Color("241c24"), UiAtlas.BRASS)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-panel-inset"):
+		var normal_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(6, 4, 6, 4))
+		var hover_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(6, 4, 6, 4))
+		hover_sb.modulate_color = Color("fff0cc")
+		var pressed_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(6, 4, 6, 4))
+		pressed_sb.modulate_color = Color("ffe2a8")
+		var disabled_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(6, 4, 6, 4))
+		disabled_sb.modulate_color = Color(0.55, 0.52, 0.58, 0.75)
+		btn.add_theme_stylebox_override("normal", normal_sb)
+		btn.add_theme_stylebox_override("hover", hover_sb)
+		btn.add_theme_stylebox_override("pressed", pressed_sb)
+		btn.add_theme_stylebox_override("disabled", disabled_sb)
+		btn.add_theme_stylebox_override("focus", UiAtlas.empty_focus())
+		if UiAtlas.body_font() != null:
+			btn.add_theme_font_override("font", UiAtlas.body_font())
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_color_override("font_color", UiAtlas.PARCHMENT)
+		btn.add_theme_color_override("font_hover_color", UiAtlas.PARCHMENT)
+		btn.add_theme_color_override("font_pressed_color", UiAtlas.GOLD_MOLTEN)
+		btn.add_theme_color_override("font_disabled_color", UiAtlas.ASH)
+	else:
+		_style_action_btn(btn, Color("241c24"), UiAtlas.BRASS)
 	return btn
 
 

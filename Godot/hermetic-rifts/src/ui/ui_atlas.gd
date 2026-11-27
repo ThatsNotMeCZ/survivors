@@ -18,6 +18,7 @@ const ENTITY_GENERATED_PATHS: Dictionary = {
 	"aether-hexer": "enemies/aether-hexer.png",
 	"voltaic-regent": "enemies/voltaic-regent.png",
 	"voltaic-spire": "enemies/voltaic-spire.png",
+	"rift-guardian": "enemies/rift-guardian.png",
 }
 
 const ENTITY_FALLBACK_IDS: Dictionary = {
@@ -462,7 +463,13 @@ static func skill_tex(id: String) -> Texture2D:
 
 
 static func item_tex(id: String) -> Texture2D:
-	return _load_tex("res://assets/sprites/items/%s.png" % id)
+	var direct: Texture2D = _load_tex("res://assets/sprites/items/%s.png" % id)
+	if direct != null:
+		return direct
+	var gen: Texture2D = _load_tex("res://assets/sprites/generated/items/px-item-%s.png" % id)
+	if gen != null:
+		return gen
+	return _procedural_fallback(24, 24, BRASS)
 
 
 static func attach_rarity_splash(host: Control, rarity: String) -> void:
@@ -522,6 +529,17 @@ static func entity_def(id: String) -> Dictionary:
 	_refresh_sidecar(id)
 	var entities: Dictionary = _manifest.get("entities", {})
 	var base: Dictionary = entities.get(id, {})
+	if id == "rift-guardian" and base.is_empty():
+		base = {
+			"frameWidth": 40,
+			"frameHeight": 40,
+			"anims": {
+				"idle": {"frames": [0], "frameRate": 4, "repeat": -1},
+				"walk": {"frames": [1, 2, 3], "frameRate": 6, "repeat": -1},
+				"attack": {"frames": [4, 5], "frameRate": 6, "repeat": 0},
+				"attack-nova": {"frames": [4, 5], "frameRate": 4, "repeat": 0},
+			},
+		}
 	if not _sidecar_defs.has(id):
 		return base
 	var sidecar: Dictionary = _sidecar_defs[id]

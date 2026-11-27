@@ -10,8 +10,10 @@ const ZONE_SWAP_ANCHOR: int = 5
 const ZONE_SMOKE_CLOUD: int = 6
 const ZONE_FROZEN_PATCH: int = 7
 const ZONE_HEX_SIGIL: int = 8
+const ZONE_CALTROP: int = 9
+const ZONE_PHOSPHOR_BLAST: int = 10
 
-var cap: int = 24
+var cap: int = 48
 var alive: PackedByteArray = PackedByteArray()
 var kind: PackedByteArray = PackedByteArray()
 var x: PackedFloat32Array = PackedFloat32Array()
@@ -33,7 +35,7 @@ var extra_b: PackedFloat32Array = PackedFloat32Array()
 var flag_bits: PackedInt32Array = PackedInt32Array()
 
 
-static func create(pool_cap: int = 24) -> ZonePool:
+static func create(pool_cap: int = 48) -> ZonePool:
 	var pool: ZonePool = ZonePool.new()
 	pool.cap = pool_cap
 	pool.alive.resize(pool_cap)
@@ -168,6 +170,22 @@ func spawn_hex_sigil(px: float, py: float, rad: float, delay: float, dmg: float,
 	if slot < 0:
 		return false
 	_init_slot(slot, ZONE_HEX_SIGIL, px, py, 0.0, 0.0, 0.0, 0.0, rad, delay, dmg, slow, false, "aether", slow_dur, 0.0, 0)
+	return true
+
+
+func spawn_caltrop(px: float, py: float, rad: float, dur: float, dmg: float, slow: float, slow_dur: float) -> bool:
+	var slot: int = _free()
+	if slot < 0:
+		return false
+	_init_slot(slot, ZONE_CALTROP, px, py, 0.0, 0.0, 0.0, 0.0, rad, dur, dmg, slow, false, "mercury", slow_dur, 0.0, 0)
+	return true
+
+
+func spawn_phosphor_blast(px: float, py: float, rad: float, delay: float, dmg: float) -> bool:
+	var slot: int = _free()
+	if slot < 0:
+		return false
+	_init_slot(slot, ZONE_PHOSPHOR_BLAST, px, py, 0.0, 0.0, 0.0, 0.0, rad, delay, dmg, 1.0, false, "fire", 0.0, 0.0, 0)
 	return true
 
 

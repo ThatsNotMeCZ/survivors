@@ -165,6 +165,9 @@ static func begin_stage_by_id(world: SimWorld, target_id: String, next_stage_ind
 	world.portals.clear()
 	world.stage_obelisks_total = 0
 	world.stage_obelisks_completed = 0
+	world.stage_crits = 0
+	world.relic_pickups.clear()
+	world.lightning_arcs.clear()
 	world.stage_rng = SimRng.new(
 		world.run_seed
 		^ SimRng.hash_string(resolved_id)
@@ -244,6 +247,7 @@ static func spawn_stage_boss(world: SimWorld) -> void:
 		return
 	if String(DictUtil.d(def, "ai").get("type", "")) == "boss":
 		SimBoss.init_state(world, idx, DictUtil.d(def, "ai"))
+	world.player.boss_duel_backfires = 0
 	world.boss.emerge_remain = BossState.EMERGE_DURATION
 	world.boss_spawned = true
 	world.fx.emit(FxIds.BOSS_EMERGE, point.x, point.y, SimBoss.boss_tint(boss_id), boss_r * 2.5)
@@ -332,7 +336,7 @@ static func _step_teleporter(world: SimWorld, dt: float) -> void:
 		return
 	var eff_r: float = effective_teleporter_radius(world)
 	if dist <= eff_r:
-		world.teleporter_charge += dt
+		world.teleporter_charge += dt * world.stats.circle_charge_rate
 	else:
 		world.teleporter_flawless_hold = false
 		world.teleporter_charge = maxf(0.0, world.teleporter_charge - 0.5 * dt)
@@ -363,6 +367,8 @@ static func _step_teleporter(world: SimWorld, dt: float) -> void:
 		world.hit_stop_remain = maxf(world.hit_stop_remain, float(tel_cfg.get("ruptureHitstop", 0.14)))
 		SimEnemies.knockback_radial(world, world.teleporter_x, world.teleporter_y, kb_r, imp, 0.35, kb_r)
 		world.teleporter_state = &"done"
+		if world.stage_index == 0 and world.stage_time <= 180.0:
+			world.stage1_circle_clear_sec = minf(world.stage1_circle_clear_sec, world.stage_time)
 		spawn_stage_boss(world)
 
 

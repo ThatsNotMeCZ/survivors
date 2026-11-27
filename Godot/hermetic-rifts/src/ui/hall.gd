@@ -227,7 +227,10 @@ func _apply_chrome() -> void:
 		_style_rite_toggle(false)
 	if _rite_seed != null:
 		UiAtlas.apply_label(_rite_seed, UiAtlas.TYPE_MICRO, UiAtlas.BRASS, 12)
-		_rite_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_rite_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rite_seed.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if UiAtlas.has_frame("archives-panel-inset"):
+			_rite_seed.add_theme_stylebox_override("normal", UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(12, 6, 12, 6)))
 	if _commence_btn != null:
 		UiAtlas.apply_button_styles(_commence_btn, "btn-cta")
 	if _commence_1 != null:
@@ -237,17 +240,21 @@ func _apply_chrome() -> void:
 	if _tip != null:
 		_tip.visible = false
 		_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tip_sb := StyleBoxFlat.new()
-		tip_sb.bg_color = Color("140e12")
-		tip_sb.border_color = UiAtlas.BRASS
-		tip_sb.set_border_width_all(1)
-		tip_sb.content_margin_left = 12.0
-		tip_sb.content_margin_right = 12.0
-		tip_sb.content_margin_top = 10.0
-		tip_sb.content_margin_bottom = 10.0
-		tip_sb.shadow_color = Color(0, 0, 0, 0.85)
-		tip_sb.shadow_size = 8
-		_tip.add_theme_stylebox_override("panel", tip_sb)
+		_tip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if UiAtlas.has_frame("archives-info-card"):
+			_tip.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-info-card", "idle", Vector4(16, 14, 16, 14)))
+		else:
+			var tip_sb := StyleBoxFlat.new()
+			tip_sb.bg_color = Color("140e12")
+			tip_sb.border_color = UiAtlas.BRASS
+			tip_sb.set_border_width_all(1)
+			tip_sb.content_margin_left = 12.0
+			tip_sb.content_margin_right = 12.0
+			tip_sb.content_margin_top = 10.0
+			tip_sb.content_margin_bottom = 10.0
+			tip_sb.shadow_color = Color(0, 0, 0, 0.85)
+			tip_sb.shadow_size = 8
+			_tip.add_theme_stylebox_override("panel", tip_sb)
 	_style_dossier_copy()
 	if _backdrop != null:
 		var mat: ShaderMaterial = _backdrop.material as ShaderMaterial
@@ -367,10 +374,13 @@ func _refresh_nav(app: Node) -> void:
 		portrait.custom_minimum_size = Vector2(0, 74)
 		portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var portrait_id: String = "portrait-%s" % sid
-		var has_portrait: bool = UiAtlas.has_frame(portrait_id)
-		if has_portrait:
+		var has_portrait: bool = unlocked and UiAtlas.has_frame(portrait_id)
+		if has_portrait or not unlocked:
 			portrait.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		elif UiAtlas.has_frame("archives-panel-inset"):
+			portrait.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(4, 4, 4, 4)))
 		else:
 			var well := StyleBoxFlat.new()
 			well.bg_color = Color("120f14")
@@ -384,10 +394,15 @@ func _refresh_nav(app: Node) -> void:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if has_portrait:
 			art.texture = UiAtlas.frame(portrait_id)
-			art.modulate = Color.WHITE if unlocked else Color(0.24, 0.22, 0.28, 0.92)
+			art.modulate = Color.WHITE
+		elif not unlocked:
+			art.modulate = Color(0.0, 0.0, 0.0, 1.0)
+			var tex: Texture2D = UiAtlas.entity_frame(sid, "idle", 0.0)
+			if tex != null:
+				art.texture = tex
 		else:
 			art.set_meta("hall_anim", sid)
-			art.modulate = Color.WHITE if unlocked else Color(0.0, 0.0, 0.0, 0.38)
+			art.modulate = Color.WHITE
 			var tex: Texture2D = UiAtlas.entity_frame(sid, "idle", 0.0)
 			if tex != null:
 				art.texture = tex
@@ -421,11 +436,7 @@ func _select_vessel(sid: String, unlocked: bool) -> void:
 func _style_vessel_pick(btn: Button, active: bool, unlocked: bool) -> void:
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if UiAtlas.has_frame("hall-vessel-card"):
-		var normal_st: String = "active" if active else "idle"
-		var hover_st: String = "active" if active else "hover"
-		btn.add_theme_stylebox_override("normal", UiAtlas.nine_slice("hall-vessel-card", normal_st, Vector4.ZERO))
-		btn.add_theme_stylebox_override("hover", UiAtlas.nine_slice("hall-vessel-card", hover_st, Vector4.ZERO))
-		btn.add_theme_stylebox_override("pressed", UiAtlas.nine_slice("hall-vessel-card", "active", Vector4.ZERO))
+		UiAtlas.style_fifteen_slice_button(btn, "hall-vessel-card", active)
 		btn.modulate = Color.WHITE if (unlocked or active) else Color(0.76, 0.74, 0.80, 1.0)
 	else:
 		var bg := Color("3a241c") if active else (Color("161319") if not unlocked else Color("1c191e"))
@@ -479,18 +490,22 @@ func _refresh_dossier(app: Node) -> void:
 func _style_locked_lore(label: Label, locked: bool) -> void:
 	if locked:
 		label.add_theme_color_override("font_color", Color("d6c5a6"))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("0e0b10db")
-		sb.border_color = Color(0.769, 0.639, 0.353, 0.45)
-		sb.border_width_left = 1
-		sb.border_width_top = 1
-		sb.border_width_right = 1
-		sb.border_width_bottom = 1
-		sb.content_margin_left = 12.0
-		sb.content_margin_right = 12.0
-		sb.content_margin_top = 10.0
-		sb.content_margin_bottom = 10.0
-		label.add_theme_stylebox_override("normal", sb)
+		label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if UiAtlas.has_frame("archives-panel-inset"):
+			label.add_theme_stylebox_override("normal", UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(14, 10, 14, 10)))
+		else:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("0e0b10db")
+			sb.border_color = Color(0.769, 0.639, 0.353, 0.45)
+			sb.border_width_left = 1
+			sb.border_width_top = 1
+			sb.border_width_right = 1
+			sb.border_width_bottom = 1
+			sb.content_margin_left = 12.0
+			sb.content_margin_right = 12.0
+			sb.content_margin_top = 10.0
+			sb.content_margin_bottom = 10.0
+			label.add_theme_stylebox_override("normal", sb)
 	else:
 		label.add_theme_color_override("font_color", Color("2c2016"))
 		label.remove_theme_stylebox_override("normal")
@@ -635,13 +650,28 @@ func _build_skill_row(
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var icon_box := Control.new()
-	icon_box.custom_minimum_size = Vector2(24, 24)
+	icon_box.custom_minimum_size = Vector2(28, 28)
 	icon_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var has_slot_frame: bool = UiAtlas.has_frame("skill-slot-frame")
+	if has_slot_frame:
+		var slot_bg := TextureRect.new()
+		slot_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		slot_bg.texture = UiAtlas.frame("skill-slot-frame")
+		slot_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		slot_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		slot_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_box.add_child(slot_bg)
 	var tex: Texture2D = UiAtlas.skill_tex(skill_id)
 	if tex != null:
 		var icon := TextureRect.new()
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if has_slot_frame:
+			icon.offset_left = 3.0
+			icon.offset_top = 3.0
+			icon.offset_right = -3.0
+			icon.offset_bottom = -3.0
 		icon.texture = tex
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -707,39 +737,62 @@ func _select_slot_variant(sid: String, slot: String, next_variant: String, slot_
 
 
 func _style_skill_row(btn: Button, empty: bool, selected: bool, locked_variant: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	if empty:
-		sb.bg_color = Color("161116")
-		sb.border_color = Color("443322")
-		sb.set_border_width_all(1)
-	elif selected:
-		sb.bg_color = Color("2e1d16")
-		sb.border_color = UiAtlas.BRASS_BRIGHT
-		sb.set_border_width_all(2)
-	elif locked_variant:
-		sb.bg_color = Color("131016")
-		sb.border_color = Color("3a333c")
-		sb.set_border_width_all(1)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-panel-inset") and UiAtlas.has_frame("desk-tab"):
+		if empty or locked_variant:
+			var inset_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(6, 4, 6, 4))
+			btn.add_theme_stylebox_override("normal", inset_sb)
+			btn.add_theme_stylebox_override("hover", inset_sb)
+			btn.add_theme_stylebox_override("pressed", inset_sb)
+			btn.add_theme_stylebox_override("disabled", inset_sb)
+		elif selected:
+			var active_sb: StyleBoxTexture = UiAtlas.nine_slice("desk-tab", "active", Vector4(6, 4, 6, 4))
+			btn.add_theme_stylebox_override("normal", active_sb)
+			btn.add_theme_stylebox_override("hover", active_sb)
+			btn.add_theme_stylebox_override("pressed", active_sb)
+			btn.add_theme_stylebox_override("disabled", active_sb)
+		else:
+			var idle_sb: StyleBoxTexture = UiAtlas.nine_slice("desk-tab", "idle", Vector4(6, 4, 6, 4))
+			var hover_sb: StyleBoxTexture = UiAtlas.nine_slice("desk-tab", "hover", Vector4(6, 4, 6, 4))
+			var press_sb: StyleBoxTexture = UiAtlas.nine_slice("desk-tab", "active", Vector4(6, 4, 6, 4))
+			btn.add_theme_stylebox_override("normal", idle_sb)
+			btn.add_theme_stylebox_override("hover", hover_sb)
+			btn.add_theme_stylebox_override("pressed", press_sb)
+			btn.add_theme_stylebox_override("disabled", idle_sb)
 	else:
-		sb.bg_color = Color("19151c")
-		sb.border_color = UiAtlas.BRASS_DIM
-		sb.set_border_width_all(1)
-	var hover := sb.duplicate() as StyleBoxFlat
-	if not empty and not locked_variant:
-		hover.border_color = UiAtlas.GOLD_MOLTEN if selected else UiAtlas.BRASS
-	btn.add_theme_stylebox_override("normal", sb)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+		var sb := StyleBoxFlat.new()
+		if empty:
+			sb.bg_color = Color("161116")
+			sb.border_color = Color("443322")
+			sb.set_border_width_all(1)
+		elif selected:
+			sb.bg_color = Color("2e1d16")
+			sb.border_color = UiAtlas.BRASS_BRIGHT
+			sb.set_border_width_all(2)
+		elif locked_variant:
+			sb.bg_color = Color("131016")
+			sb.border_color = Color("3a333c")
+			sb.set_border_width_all(1)
+		else:
+			sb.bg_color = Color("19151c")
+			sb.border_color = UiAtlas.BRASS_DIM
+			sb.set_border_width_all(1)
+		var hover := sb.duplicate() as StyleBoxFlat
+		if not empty and not locked_variant:
+			hover.border_color = UiAtlas.GOLD_MOLTEN if selected else UiAtlas.BRASS
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover)
+		btn.add_theme_stylebox_override("disabled", sb)
 	btn.add_theme_stylebox_override("focus", UiAtlas.empty_focus())
-	btn.add_theme_stylebox_override("disabled", sb)
 	btn.add_theme_color_override("font_color", UiAtlas.PARCHMENT)
 	btn.add_theme_color_override("font_disabled_color", UiAtlas.ASH)
 	if empty or locked_variant:
-		btn.modulate = Color(1, 1, 1, 0.52)
+		btn.modulate = Color(1, 1, 1, 0.56)
 	elif selected:
 		btn.modulate = Color.WHITE
 	else:
-		btn.modulate = Color(1, 1, 1, 0.72)
+		btn.modulate = Color(1, 1, 1, 0.86)
 
 
 func _show_tip(anchor: Control, skill_id: String, extra_note: String = "") -> void:
@@ -792,36 +845,72 @@ func _refresh_rite(app: Node) -> void:
 func _style_rite_toggle(on: bool) -> void:
 	if _rite_toggle == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("140e12eb")
-	sb.border_color = UiAtlas.BRASS_BRIGHT if on else UiAtlas.BRASS
-	sb.set_border_width_all(1)
-	sb.content_margin_left = 14.0
-	sb.content_margin_right = 14.0
-	sb.content_margin_top = 10.0
-	sb.content_margin_bottom = 10.0
-	sb.shadow_color = Color(0, 0, 0, 0.7)
-	sb.shadow_size = 8
-	_rite_toggle.add_theme_stylebox_override("normal", sb)
-	_rite_toggle.add_theme_stylebox_override("hover", sb)
-	_rite_toggle.add_theme_stylebox_override("pressed", sb)
-	_rite_toggle.add_theme_stylebox_override("focus", sb)
+	_rite_toggle.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-panel-card"):
+		var normal_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(14, 10, 14, 10))
+		normal_sb.modulate_color = Color("fff3dc") if on else Color.WHITE
+		var hover_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(14, 10, 14, 10))
+		hover_sb.modulate_color = Color("fff7e8")
+		var pressed_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(14, 10, 14, 10))
+		pressed_sb.modulate_color = Color("ffe8be")
+		var disabled_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(14, 10, 14, 10))
+		disabled_sb.modulate_color = Color(0.75, 0.72, 0.78, 0.85)
+		_rite_toggle.add_theme_stylebox_override("normal", normal_sb)
+		_rite_toggle.add_theme_stylebox_override("hover", hover_sb)
+		_rite_toggle.add_theme_stylebox_override("pressed", pressed_sb)
+		_rite_toggle.add_theme_stylebox_override("disabled", disabled_sb)
+		_rite_toggle.add_theme_stylebox_override("focus", UiAtlas.empty_focus())
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("140e12eb")
+		sb.border_color = UiAtlas.BRASS_BRIGHT if on else UiAtlas.BRASS
+		sb.set_border_width_all(1)
+		sb.content_margin_left = 14.0
+		sb.content_margin_right = 14.0
+		sb.content_margin_top = 10.0
+		sb.content_margin_bottom = 10.0
+		sb.shadow_color = Color(0, 0, 0, 0.7)
+		sb.shadow_size = 8
+		_rite_toggle.add_theme_stylebox_override("normal", sb)
+		_rite_toggle.add_theme_stylebox_override("hover", sb)
+		_rite_toggle.add_theme_stylebox_override("pressed", sb)
+		_rite_toggle.add_theme_stylebox_override("focus", sb)
 	if _rite_switch != null:
-		var track := StyleBoxFlat.new()
-		track.bg_color = Color("5c2418") if on else Color("2a242c")
-		track.border_color = Color("b82934") if on else UiAtlas.BRASS_DIM
-		track.set_border_width_all(1)
-		track.corner_radius_top_left = 2
-		track.corner_radius_top_right = 2
-		track.corner_radius_bottom_left = 2
-		track.corner_radius_bottom_right = 2
-		_rite_switch.add_theme_stylebox_override("panel", track)
-		_rite_switch.custom_minimum_size = Vector2(18, 18)
-		_rite_switch.custom_maximum_size = Vector2(18, 18)
-		_rite_switch.propagate_maximum_size = true
-		_rite_switch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_rite_switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if _rite_knob != null:
+		var has_check: bool = UiAtlas.has_frame("desk-check-on") and UiAtlas.has_frame("desk-check-off")
+		if has_check:
+			_rite_switch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var check_sb := StyleBoxTexture.new()
+			check_sb.texture = UiAtlas.frame("desk-check-on" if on else "desk-check-off")
+			_rite_switch.add_theme_stylebox_override("panel", check_sb)
+			_rite_switch.custom_minimum_size = Vector2(24, 24)
+			_rite_switch.custom_maximum_size = Vector2(24, 24)
+			_rite_switch.propagate_maximum_size = true
+			_rite_switch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_rite_switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			if _rite_knob != null:
+				_rite_knob.visible = false
+		else:
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color("5c2418") if on else Color("2a242c")
+			track.border_color = Color("b82934") if on else UiAtlas.BRASS_DIM
+			track.set_border_width_all(1)
+			track.corner_radius_top_left = 2
+			track.corner_radius_top_right = 2
+			track.corner_radius_bottom_left = 2
+			track.corner_radius_bottom_right = 2
+			_rite_switch.add_theme_stylebox_override("panel", track)
+			_rite_switch.custom_minimum_size = Vector2(18, 18)
+			_rite_switch.custom_maximum_size = Vector2(18, 18)
+			_rite_switch.propagate_maximum_size = true
+			_rite_switch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_rite_switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			if _rite_knob != null:
+				_rite_knob.visible = true
+				_rite_knob.color = UiAtlas.GOLD_MOLTEN if on else Color(0.12, 0.1, 0.12, 0.0)
+				_rite_knob.position = Vector2(3, 3)
+				_rite_knob.size = Vector2(12, 12)
+				_rite_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elif _rite_knob != null:
 		_rite_knob.color = UiAtlas.GOLD_MOLTEN if on else Color(0.12, 0.1, 0.12, 0.0)
 		_rite_knob.position = Vector2(3, 3)
 		_rite_knob.size = Vector2(12, 12)
@@ -980,7 +1069,7 @@ func _place_rite() -> void:
 		(rite as VBoxContainer).alignment = BoxContainer.ALIGNMENT_END
 		(rite as VBoxContainer).add_theme_constant_override("separation", 8)
 	if _rite_toggle != null:
-		_rite_toggle.custom_minimum_size = Vector2(280, 52)
+		_rite_toggle.custom_minimum_size = Vector2(280, 60)
 		_rite_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rite_toggle.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		_rite_toggle.clip_contents = true
@@ -1025,10 +1114,11 @@ func _fit_rite_row() -> void:
 		rite_copy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rite_copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _rite_switch != null:
+		var sw_sz: Vector2 = Vector2(24, 24) if (UiAtlas.has_frame("desk-check-on") and UiAtlas.has_frame("desk-check-off")) else Vector2(18, 18)
 		_rite_switch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_rite_switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_rite_switch.custom_minimum_size = Vector2(18, 18)
-		_rite_switch.custom_maximum_size = Vector2(18, 18)
+		_rite_switch.custom_minimum_size = sw_sz
+		_rite_switch.custom_maximum_size = sw_sz
 		_rite_switch.propagate_maximum_size = true
 		_rite_switch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -1191,15 +1281,19 @@ func _ensure_meta_controls() -> void:
 		_seal_panel.name = "AscensionPanel"
 		_seal_panel.custom_minimum_size = Vector2(0, 52)
 		_seal_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("140e12eb")
-		sb.border_color = UiAtlas.BRASS
-		sb.set_border_width_all(1)
-		sb.content_margin_left = 12.0
-		sb.content_margin_right = 12.0
-		sb.content_margin_top = 8.0
-		sb.content_margin_bottom = 8.0
-		_seal_panel.add_theme_stylebox_override("panel", sb)
+		_seal_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if UiAtlas.has_frame("archives-panel-card"):
+			_seal_panel.add_theme_stylebox_override("panel", UiAtlas.nine_slice("archives-panel-card", "idle", Vector4(14, 8, 14, 8)))
+		else:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("140e12eb")
+			sb.border_color = UiAtlas.BRASS
+			sb.set_border_width_all(1)
+			sb.content_margin_left = 12.0
+			sb.content_margin_right = 12.0
+			sb.content_margin_top = 8.0
+			sb.content_margin_bottom = 8.0
+			_seal_panel.add_theme_stylebox_override("panel", sb)
 		_crucible_bar.add_child(_seal_panel)
 
 		var seal_row := HBoxContainer.new()
@@ -1234,16 +1328,30 @@ func _ensure_meta_controls() -> void:
 
 
 func _style_seal_btn(btn: Button) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("241b22")
-	sb.border_color = UiAtlas.BRASS_DIM
-	sb.set_border_width_all(1)
-	var hover := sb.duplicate() as StyleBoxFlat
-	hover.border_color = UiAtlas.BRASS_BRIGHT
-	btn.add_theme_stylebox_override("normal", sb)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("disabled", sb)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if UiAtlas.has_frame("archives-panel-inset"):
+		var normal_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(4, 2, 4, 2))
+		var hover_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(4, 2, 4, 2))
+		hover_sb.modulate_color = Color("fff0cc")
+		var pressed_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(4, 2, 4, 2))
+		pressed_sb.modulate_color = Color("ffe2a8")
+		var disabled_sb: StyleBoxTexture = UiAtlas.nine_slice("archives-panel-inset", "idle", Vector4(4, 2, 4, 2))
+		disabled_sb.modulate_color = Color(0.55, 0.52, 0.58, 0.75)
+		btn.add_theme_stylebox_override("normal", normal_sb)
+		btn.add_theme_stylebox_override("hover", hover_sb)
+		btn.add_theme_stylebox_override("pressed", pressed_sb)
+		btn.add_theme_stylebox_override("disabled", disabled_sb)
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("241b22")
+		sb.border_color = UiAtlas.BRASS_DIM
+		sb.set_border_width_all(1)
+		var hover := sb.duplicate() as StyleBoxFlat
+		hover.border_color = UiAtlas.BRASS_BRIGHT
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover)
+		btn.add_theme_stylebox_override("disabled", sb)
 	btn.add_theme_stylebox_override("focus", UiAtlas.empty_focus())
 	if UiAtlas.body_font() != null:
 		btn.add_theme_font_override("font", UiAtlas.body_font())

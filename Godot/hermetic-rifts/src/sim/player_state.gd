@@ -50,6 +50,8 @@ var burn_remain: float = 0.0
 var burn_dps: float = 0.0
 
 var bell_armor_remain: float = 0.0
+var lancet_icd_remain: float = 0.0
+var boss_duel_backfires: int = 0
 
 
 func reset_stage_states() -> void:
@@ -83,6 +85,8 @@ func reset_stage_states() -> void:
 	burn_remain = 0.0
 	burn_dps = 0.0
 	bell_armor_remain = 0.0
+	lancet_icd_remain = 0.0
+	boss_duel_backfires = 0
 
 
 func tick_heat(dt: float, overheat_cfg: Dictionary) -> void:
@@ -104,6 +108,8 @@ func add_primary_heat(amount: float, world: SimWorld) -> bool:
 		heat_decay_delay_remain = 0.0
 		overheat_lockout_remain = float(cfg.get("backfireLockDuration", 1.2))
 		backfire_count += 1
+		if world.boss_spawned and not world.boss_defeated:
+			boss_duel_backfires += 1
 		var kb_radius: float = float(cfg.get("backfireKnockbackRadius", 95.0))
 		var imp: float = float(cfg.get("backfireKnockbackImpulse", 450.0))
 		world.fx.emit(FxIds.OVERHEAT_BACKFIRE, x, y, 0xFF5522, kb_radius)

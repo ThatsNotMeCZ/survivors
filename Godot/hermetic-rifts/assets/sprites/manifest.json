@@ -545,7 +545,7 @@
     "cinder-border-v-1",
     "cinder-circle",
     "cinder-hazard-0",
-    "cinder-pillar",
+    "furnace",
     "cinder-portal",
     "cinder-tile-0",
     "cinder-tile-1",
@@ -570,7 +570,7 @@
     "rime-border-v-1",
     "rime-circle",
     "rime-hazard-0",
-    "rime-pillar",
+    "frozen-bollard",
     "rime-portal",
     "rime-tile-0",
     "rime-tile-1",
@@ -1365,7 +1365,7 @@
         "w": 64,
         "h": 64
       },
-      "cinder-pillar": {
+      "furnace": {
         "x": 485,
         "y": 5,
         "w": 58,
@@ -1473,7 +1473,7 @@
         "w": 64,
         "h": 64
       },
-      "rime-pillar": {
+      "frozen-bollard": {
         "x": 485,
         "y": 145,
         "w": 56,

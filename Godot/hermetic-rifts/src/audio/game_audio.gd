@@ -91,7 +91,12 @@ func play_fx(kind: int, tint: int = 0, distance: float = 0.0) -> void:
 	if voice == null:
 		return
 	voice.volume_db = linear_to_db(gain)
-	voice.pitch_scale = randf_range(0.94, 1.06)
+	var base_pitch: float = 1.0
+	if kind == FxIds.LIGHTNING_WINDUP:
+		base_pitch = 1.65
+	elif kind == FxIds.LIGHTNING_STRIKE:
+		base_pitch = 1.35
+	voice.pitch_scale = base_pitch * randf_range(0.94, 1.06)
 	voice.stream = stream
 	voice.play()
 
@@ -124,12 +129,18 @@ func _sfx_id(kind: int, tint: int) -> String:
 			return "muzzle"
 		FxIds.DASH:
 			return "dash"
-		FxIds.STRIKE, FxIds.BOSS_EMERGE:
+		FxIds.STRIKE, FxIds.BOSS_EMERGE, FxIds.MONOLITH_RIFT_OPENED:
 			return "strike"
+		FxIds.LIGHTNING_WINDUP:
+			return "muzzle"
+		FxIds.LIGHTNING_STRIKE:
+			return "break"
 		FxIds.HURT:
 			return "hurt"
-		FxIds.GEM, FxIds.ESSENCE_PICKUP:
+		FxIds.GEM, FxIds.ESSENCE_PICKUP, FxIds.RELIC_UNLOCKED:
 			return "gem"
+		FxIds.PHOSPHOR_BLAST:
+			return "death"
 		_:
 			return "hit"
 

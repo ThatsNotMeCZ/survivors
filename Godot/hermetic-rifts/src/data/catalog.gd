@@ -7,7 +7,7 @@ const IMPLEMENTED_EFFECTS: Array[String] = [
 	"melee-arc", "harpoon", "calcinatio-slam", "prism", "solar-beam",
 	"parry", "censure-bell", "iron-bulwark", "celestial-swap", "nova-burst",
 ]
-const IMPLEMENTED_HOOK_OPS: Array[String] = ["add", "pct", "on-kill", "on-crit"]
+const IMPLEMENTED_HOOK_OPS: Array[String] = ["add", "pct", "on-hit", "on-kill", "on-crit", "on-utility", "on-critical-vent"]
 const SLOTS: Array[String] = ["primary", "secondary", "utility", "special"]
 
 var world: Dictionary = {}

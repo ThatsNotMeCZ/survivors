@@ -177,6 +177,8 @@ static func sync_stats(world: SimWorld) -> void:
 	world.player.max_hp = next_max
 	world.player.radius = world.stats.radius
 	world.player.speed = world.stats.speed
+	world.player.heat_decay_mul = world.overheat_decay_mul * world.stats.heat_decay_mul
+	world.player.heat_gain_mul = world.overheat_gain_mul * world.stats.heat_gain_mul
 	world.player.hp = minf(next_max, maxf(1.0, world.player.hp + (next_max - prev_max)))
 
 

@@ -11,10 +11,12 @@ const FLAG_PRIMARY: int = 16
 const FLAG_SECONDARY_OR_SPECIAL: int = 32
 const FLAG_SPLIT: int = 64
 const FLAG_PULL_HARPOON: int = 128
+const FLAG_PROC: int = 256
+const FLAG_HOMING: int = 512
 
 var alive: PackedByteArray = PackedByteArray()
 var team: PackedByteArray = PackedByteArray()
-var flags: PackedByteArray = PackedByteArray()
+var flags: PackedInt32Array = PackedInt32Array()
 var x: PackedFloat32Array = PackedFloat32Array()
 var y: PackedFloat32Array = PackedFloat32Array()
 var vx: PackedFloat32Array = PackedFloat32Array()
@@ -121,6 +123,41 @@ func spawn(
 		return true
 	last_spawned = -1
 	return false
+
+
+func step_homing(enemies: EnemyPool, dt: float) -> void:
+	if enemies == null or dt <= 0.0:
+		return
+	for i: int in alive.size():
+		if alive[i] == 0 or team[i] != TEAM_PLAYER:
+			continue
+		if (flags[i] & FLAG_HOMING) == 0:
+			continue
+		var px: float = x[i]
+		var py: float = y[i]
+		var best: int = -1
+		var best_d2: float = 520.0 * 520.0
+		for e: int in enemies.cap:
+			if enemies.alive[e] == 0 or enemies.corpse_remain[e] > 0.0:
+				continue
+			var dx: float = enemies.x[e] - px
+			var dy: float = enemies.y[e] - py
+			var d2: float = dx * dx + dy * dy
+			if d2 < best_d2:
+				best_d2 = d2
+				best = e
+		if best < 0:
+			continue
+		var cur_spd: float = sqrt(vx[i] * vx[i] + vy[i] * vy[i])
+		if cur_spd <= 0.001:
+			continue
+		var cur_ang: float = atan2(vy[i], vx[i])
+		var want_ang: float = atan2(enemies.y[best] - py, enemies.x[best] - px)
+		var diff: float = wrapf(want_ang - cur_ang, -PI, PI)
+		var max_turn: float = 8.5 * dt
+		var next_ang: float = cur_ang + clampf(diff, -max_turn, max_turn)
+		vx[i] = cos(next_ang) * cur_spd
+		vy[i] = sin(next_ang) * cur_spd
 
 
 func step(dt: float) -> void:

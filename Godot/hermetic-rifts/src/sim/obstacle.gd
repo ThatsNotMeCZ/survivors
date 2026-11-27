@@ -2,7 +2,7 @@ class_name SimObstacle
 extends RefCounted
 
 var id: int = 0
-var type: StringName = &"pillar"
+var type: StringName = &"prop"
 var x: float = 0.0
 var y: float = 0.0
 var radius: float = 0.0
@@ -12,20 +12,23 @@ var state: StringName = &"detonated"
 var timer: float = 0.0
 var biome_variant: String = ""
 var sub_kind: String = ""
-var charges: int = 0
 var cycle_timer: float = 0.0
 var trial_timer: float = 0.0
 var collapse_timer: float = -1.0
 var reaction_cooldown: float = 0.0
 var progress: float = 0.0
 var trial_remaining: int = 0
-var hit_proj_ids: Array[int] = []
 var erupt_hit_player: bool = false
 var erupt_hit_enemies: Array[int] = []
+var parent_id: int = 0
+var wave_ids: Array[int] = []
+var spawn_queue: int = 0
+var spawn_timer: float = 0.0
+var reward_item_id: String = ""
 
 
 func reset() -> void:
-	type = &"pillar"
+	type = &"prop"
 	x = 0.0
 	y = 0.0
 	radius = 0.0
@@ -35,13 +38,16 @@ func reset() -> void:
 	timer = 0.0
 	biome_variant = ""
 	sub_kind = ""
-	charges = 0
 	cycle_timer = 0.0
 	trial_timer = 0.0
 	collapse_timer = -1.0
 	reaction_cooldown = 0.0
 	progress = 0.0
 	trial_remaining = 0
-	hit_proj_ids.clear()
 	erupt_hit_player = false
 	erupt_hit_enemies.clear()
+	parent_id = 0
+	wave_ids.clear()
+	spawn_queue = 0
+	spawn_timer = 0.0
+	reward_item_id = ""

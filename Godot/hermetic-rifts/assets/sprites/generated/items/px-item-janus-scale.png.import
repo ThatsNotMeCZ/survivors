@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7krpomohoa6g"
-path="res://.godot/imported/env-conduit-mask.png-ad8223266a7b4a30bd256cfba15d8340.ctex"
+uid="uid://dgr7ol3fbac"
+path="res://.godot/imported/px-item-janus-scale.png-abf24bad39e395872785a8009f611272.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/generated/env/env-conduit-mask.png"
-dest_files=["res://.godot/imported/env-conduit-mask.png-ad8223266a7b4a30bd256cfba15d8340.ctex"]
+source_file="res://assets/sprites/generated/items/px-item-janus-scale.png"
+dest_files=["res://.godot/imported/px-item-janus-scale.png-abf24bad39e395872785a8009f611272.ctex"]
 
 [params]
 

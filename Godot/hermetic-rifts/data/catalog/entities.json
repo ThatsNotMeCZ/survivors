@@ -517,6 +517,37 @@
       "view": { "kind": "dot", "size": 84, "inner": "#fff4c2", "mid": "#e5b84b" }
     },
     {
+      "id": "rift-guardian",
+      "name": "Rift-Bound Warden",
+      "title": "Keeper of the Sealed Monolith",
+      "lore": "A hunched obsidian-and-brass construct stitched together with living rift seams. Unleashed when a Sealed Monolith's anchors shatter, it cleaves intruders and vents radial bolts of void.",
+      "role": "mini_boss",
+      "tags": ["mini_boss", "elite", "cleaver"],
+      "poolWeight": 0.0,
+      "minCoeff": 1.0,
+      "stats": { "speed": 86, "maxHp": 320, "radius": 20 },
+      "contact": { "dps": 14 },
+      "rewards": { "xp": 35, "credits": 0 },
+      "ai": {
+        "type": "rift_warden",
+        "cleaveRadius": 90,
+        "cleaveAngle": 120,
+        "cleaveWindup": 0.60,
+        "cleaveCooldown": 2.0,
+        "cleaveDamage": 18,
+        "riftNovaRadius": 110,
+        "riftNovaWindup": 0.90,
+        "riftNovaCooldown": 4.2,
+        "riftNovaDamage": 16,
+        "boltCount": 6,
+        "boltSpeed": 210,
+        "boltLifetime": 2.2,
+        "boltRadius": 7,
+        "boltDamage": 11
+      },
+      "view": { "kind": "dot", "size": 40, "inner": "#77ffff", "mid": "#52465c" }
+    },
+    {
       "id": "arch-alchemist",
       "name": "The Arch-Alchemist",
       "title": "Architect of the Opus Magnum",

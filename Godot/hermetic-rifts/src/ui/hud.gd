@@ -63,6 +63,10 @@ var _last_skill_bind: String = ""
 var _built: bool = false
 var _world: SimWorld
 var _cached_world_vp: Viewport
+var _toast_panel: PanelContainer
+var _toast_lab: Label
+var _toast_remain: float = 0.0
+var _toast_queue: Array[String] = []
 
 
 func _ready() -> void:
@@ -138,6 +142,7 @@ func sync(world: SimWorld) -> void:
 	_sync_skills(world)
 	_sync_items(world)
 	_sync_vignette(biome)
+	_sync_unlock_toasts(world)
 	if _draw_layer != null:
 		_draw_layer.queue_redraw()
 	queue_redraw()
@@ -178,6 +183,7 @@ func _build() -> void:
 	_build_skills()
 	_build_items()
 	_build_interact_prompt()
+	_build_toast_banner()
 
 
 func _build_objective() -> void:
@@ -588,6 +594,60 @@ func _build_interact_prompt() -> void:
 	_interact_lab = _label(13, UiAtlas.GOLD_MOLTEN, UiAtlas.TYPE_META)
 	_interact_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interact_panel.add_child(_interact_lab)
+
+
+func _build_toast_banner() -> void:
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	center.offset_top = 112.0
+	center.offset_bottom = 152.0
+	add_child(center)
+	_toast_panel = PanelContainer.new()
+	_toast_panel.name = "RelicUnlockToast"
+	_toast_panel.visible = false
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("16101ae8")
+	sb.border_color = Color("77ffff")
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 16.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	_toast_panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(_toast_panel)
+	_toast_lab = _label(13, Color("f5d76e"), UiAtlas.TYPE_META)
+	_toast_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_panel.add_child(_toast_lab)
+
+
+func _process(dt: float) -> void:
+	if _toast_remain > 0.0:
+		_toast_remain = maxf(0.0, _toast_remain - dt)
+		if _toast_remain <= 0.0 and _toast_panel != null:
+			_toast_panel.visible = false
+	if _toast_remain <= 0.0 and not _toast_queue.is_empty() and _toast_panel != null and _toast_lab != null:
+		_toast_lab.text = _toast_queue.pop_front()
+		_toast_panel.visible = true
+		_toast_remain = 3.2
+
+
+func _sync_unlock_toasts(world: SimWorld) -> void:
+	if world == null:
+		return
+	var app := get_node_or_null("/root/App")
+	if not world.newly_unlocked_relics.is_empty():
+		for item_id: String in world.newly_unlocked_relics:
+			if app != null and app.records != null:
+				app.records.unlock_relic(item_id)
+			var msg: String = tr("ui.toast.relic_unlocked").replace("{name}", Loc.item_name(item_id))
+			_toast_queue.append(msg)
+		world.newly_unlocked_relics.clear()
+	if app != null and app.records != null and world.catalog != null:
+		var live_unlocks: Array[String] = app.records.sync_live_feats(world, world.catalog, true)
+		for uid: String in live_unlocks:
+			_toast_queue.append(tr("ui.toast.relic_unlocked").replace("{name}", Loc.item_name(uid)))
 
 
 func _build_items() -> void:

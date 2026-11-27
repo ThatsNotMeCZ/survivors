@@ -37,6 +37,14 @@ static func step(world: SimWorld, dt: float) -> void:
 				if world.zones.remain[i] <= 0.0:
 					_detonate_hex_sigil(world, i)
 					world.zones.alive[i] = 0
+			ZonePool.ZONE_CALTROP:
+				_tick_caltrop(world, i)
+				if world.zones.remain[i] <= 0.0:
+					world.zones.alive[i] = 0
+			ZonePool.ZONE_PHOSPHOR_BLAST:
+				if world.zones.remain[i] <= 0.0:
+					_detonate_phosphor_blast(world, i)
+					world.zones.alive[i] = 0
 			_:
 				if world.zones.remain[i] <= 0.0:
 					world.zones.alive[i] = 0
@@ -89,17 +97,20 @@ static func _detonate_strike(world: SimWorld, index: int) -> void:
 	var x: float = world.zones.x[index]
 	var y: float = world.zones.y[index]
 	var radius: float = world.zones.radius[index]
-	var is_crit: bool = world.randf() < world.stats.crit_chance
-	var damage: float = world.zones.damage[index] * (world.stats.crit_mul if is_crit else 1.0)
+	var base_dmg: float = world.zones.damage[index]
+	var rolled: Dictionary = world.roll_player_damage(base_dmg)
+	var is_crit: bool = bool(rolled["is_crit"])
+	var damage: float = float(rolled["damage"])
 	world.fx.emit(FxIds.CRUCIBLE_IMPACT, x, y, 0xFF4422 if is_crit else 0xFFC070, radius)
 	var hit_any: bool = false
 	for e: int in world.enemies.cap:
-		if world.enemies.alive[e] == 0:
+		if world.enemies.alive[e] == 0 or world.enemies.corpse_remain[e] > 0.0:
 			continue
 		if not SimCollision.circles_overlap(x, y, radius, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFF4C8)
 		SimEnemies.apply_damage(world, e, damage)
+		world.trigger_on_hit(e, base_dmg, damage, true)
 		hit_any = true
 	if is_crit and hit_any:
 		world.trigger_on_crit()
@@ -198,9 +209,11 @@ static func _tick_solar_beam(world: SimWorld, index: int, dt: float) -> void:
 				continue
 			if SimCollision.point_to_segment(world.enemies.x[e], world.enemies.y[e], x0, y0, x1, y1) > half_w + world.enemies.radius[e]:
 				continue
-			var is_crit: bool = world.randf() < world.stats.crit_chance
-			var dmg: float = tick_dmg * (world.stats.crit_mul if is_crit else 1.0)
+			var rolled: Dictionary = world.roll_player_damage(tick_dmg)
+			var is_crit: bool = bool(rolled["is_crit"])
+			var dmg: float = float(rolled["damage"])
 			SimEnemies.apply_damage(world, e, dmg)
+			world.trigger_on_hit(e, tick_dmg, dmg, true)
 			world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFE896)
 			if is_crit:
 				any_crit = true
@@ -260,3 +273,40 @@ static func _on_line(zones: ZonePool, index: int, x: float, y: float, reach: flo
 	var px: float = dx - along * zones.dir_x[index]
 	var py: float = dy - along * zones.dir_y[index]
 	return px * px + py * py <= reach * reach
+
+
+static func _tick_caltrop(world: SimWorld, index: int) -> void:
+	var zx: float = world.zones.x[index]
+	var zy: float = world.zones.y[index]
+	var zr: float = world.zones.radius[index]
+	for e: int in world.enemies.cap:
+		if world.enemies.alive[e] == 0 or world.enemies.corpse_remain[e] > 0.0:
+			continue
+		if not SimCollision.circles_overlap(zx, zy, zr, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
+			continue
+		world.enemies.apply_slow(e, world.zones.slow_mul[index], world.zones.extra_a[index])
+		SimEnemies.apply_damage(world, e, world.zones.damage[index])
+		world.fx.emit(FxIds.HIT, zx, zy, 0x77FFFF)
+		world.zones.remain[index] = 0.0
+		return
+
+
+static func _detonate_phosphor_blast(world: SimWorld, index: int) -> void:
+	var zx: float = world.zones.x[index]
+	var zy: float = world.zones.y[index]
+	var zr: float = world.zones.radius[index]
+	var base_dmg: float = world.zones.damage[index]
+	world.fx.emit(FxIds.PHOSPHOR_BLAST, zx, zy, 0xD4542A, zr)
+	var any_crit: bool = false
+	for e: int in world.enemies.cap:
+		if world.enemies.alive[e] == 0 or world.enemies.corpse_remain[e] > 0.0:
+			continue
+		if not SimCollision.circles_overlap(zx, zy, zr, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
+			continue
+		var rolled: Dictionary = world.roll_player_damage(base_dmg)
+		var dmg: float = float(rolled["damage"])
+		if bool(rolled["is_crit"]):
+			any_crit = true
+		SimEnemies.apply_damage(world, e, dmg)
+	if any_crit:
+		world.trigger_on_crit()

@@ -61,16 +61,15 @@ void fragment() {
 			}
 		} else {
 			vec2 cell = floor(uv / max(px, vec2(0.0001)));
-			float arc_rnd = px_hash21(cell + vec2(floor(u_time * 16.0), 13.7));
-			vec3 e_cyan = lut_sample(vec3(0.353, 0.831, 1.0), u_lut_tex);
-			vec3 e_gold = lut_sample(vec3(0.980, 0.880, 0.380), u_lut_tex);
-			vec3 ol = mix(e_cyan, e_gold, step(0.60, arc_rnd));
+			float arc_rnd = px_hash21(cell + vec2(floor(u_time * 14.0), 13.7));
+			vec3 e_cyan = lut_sample(vec3(0.369, 0.784, 0.831), u_lut_tex);
+			vec3 e_bright = lut_sample(vec3(0.467, 1.0, 1.0), u_lut_tex);
+			vec3 ol = mix(e_cyan, e_bright, step(0.52, arc_rnd));
 			if (is_outline) {
-				float on = step(0.18, arc_rnd);
-				outc = vec4(ol, mix(0.65, 1.0, on));
+				outc = vec4(ol, mix(0.85, 1.0, step(0.25, arc_rnd)));
 			} else if (base.a > 0.35) {
-				float glint = step(0.92, arc_rnd) * 0.45;
-				outc = vec4(mix(base.rgb, e_gold, glint), base.a);
+				float glint = step(0.94, arc_rnd) * 0.35;
+				outc = vec4(mix(base.rgb, e_bright, glint), base.a);
 			} else {
 				outc = vec4(0.0);
 			}

@@ -39,6 +39,15 @@ static func step(world: SimWorld, dt: float) -> void:
 					continue
 			if enemies.burn_remain[i] <= 0.0:
 				enemies.burn_dps[i] = 0.0
+		if enemies.bleed_remain[i] > 0.0:
+			var bleed_dt: float = minf(dt, enemies.bleed_remain[i])
+			enemies.bleed_remain[i] = maxf(0.0, enemies.bleed_remain[i] - dt)
+			if enemies.bleed_dps[i] > 0.0 and enemies.corpse_remain[i] <= 0.0:
+				SimEnemies.apply_damage(world, i, enemies.bleed_dps[i] * bleed_dt)
+				if enemies.alive[i] == 0:
+					continue
+			if enemies.bleed_remain[i] <= 0.0:
+				enemies.bleed_dps[i] = 0.0
 		if enemies.root_remain[i] > 0.0:
 			enemies.root_remain[i] = maxf(0.0, enemies.root_remain[i] - dt)
 			if enemies.root_remain[i] <= 0.0:
@@ -93,6 +102,9 @@ static func step(world: SimWorld, dt: float) -> void:
 				_step_hexer(world, i, ai, p_dx, p_dy, p_dist, dt, speed, rooted)
 		elif ai_type == "spire":
 			pass
+		elif ai_type == "rift_warden":
+			if not chain_winding:
+				_step_rift_warden(world, i, ai, target, dx, dy, dist, dt, speed, rooted)
 		elif ai_type == "boss":
 			SimBoss.step(world, i, ai, p_dx, p_dy, p_dist, dt, speed)
 		else:
@@ -147,9 +159,9 @@ static func step(world: SimWorld, dt: float) -> void:
 static func _tick_chain_lightning(world: SimWorld, i: int, player_dist: float, dt: float) -> void:
 	var enemies: EnemyPool = world.enemies
 	var cfg: Dictionary = DictUtil.d(world.catalog.loop, "chainLightning")
-	var interval: float = float(cfg.get("interval", 2.6))
-	var range_v: float = float(cfg.get("range", 230.0))
-	var windup_dur: float = float(cfg.get("windup", 0.65))
+	var interval: float = float(cfg.get("arcInterval", cfg.get("interval", 2.8)))
+	var max_range: float = float(cfg.get("maxRange", cfg.get("range", 260.0)))
+	var windup_dur: float = float(cfg.get("windupDuration", cfg.get("windup", 0.85)))
 	if enemies.ai_state[i] == EnemyPool.AI_STATE_STUN:
 		if enemies.chain_cd[i] < 0.0:
 			enemies.chain_cd[i] = interval
@@ -161,54 +173,71 @@ static func _tick_chain_lightning(world: SimWorld, i: int, player_dist: float, d
 		if enemies.chain_cd[i] >= 0.0:
 			enemies.chain_cd[i] = interval
 			enemies.windup[i] = 0.0
-			_fire_chain_lightning(world, i, cfg, range_v, player_dist)
+			_fire_chain_lightning(world, i, cfg)
 		return
 	if enemies.chain_cd[i] > 0.0:
 		enemies.chain_cd[i] = maxf(0.0, enemies.chain_cd[i] - dt)
 	if enemies.chain_cd[i] <= 0.0 and enemies.ai_state[i] == EnemyPool.AI_STATE_DEFAULT and enemies.windup[i] <= 0.0 and enemies.root_remain[i] <= 0.0:
-		if player_dist <= range_v:
+		if player_dist <= max_range:
+			var lead: float = float(cfg.get("leadFactor", 0.15))
+			var tx: float = world.player.x + world.player.vx * lead
+			var ty: float = world.player.y + world.player.vy * lead
+			var strike_r: float = float(cfg.get("strikeRadius", 36.0))
+			if world.arena_shape == "circle":
+				var cl: Vector2 = SimCollision.clamp_to_circle(tx, ty, maxf(0.0, world.arena_radius - strike_r - 8.0))
+				tx = cl.x
+				ty = cl.y
+			else:
+				var bounds: Dictionary = world.catalog.world
+				var w_b: float = float(bounds.get("width", 4000.0))
+				var h_b: float = float(bounds.get("height", 4000.0))
+				tx = clampf(tx, strike_r + 8.0, w_b - strike_r - 8.0)
+				ty = clampf(ty, strike_r + 8.0, h_b - strike_r - 8.0)
 			enemies.chain_cd[i] = -windup_dur
 			enemies.windup[i] = windup_dur
-			enemies.aim_x[i] = world.player.x
-			enemies.aim_y[i] = world.player.y
+			enemies.aim_x[i] = tx
+			enemies.aim_y[i] = ty
 			enemies.anim_name[i] = "attack"
+			world.fx.emit(FxIds.LIGHTNING_WINDUP, tx, ty, 0x5EC8D4, strike_r)
 
 
 static func _fire_chain_lightning(
 	world: SimWorld,
 	i: int,
 	cfg: Dictionary,
-	range_v: float,
-	player_dist: float,
 ) -> void:
 	var enemies: EnemyPool = world.enemies
 	var ex: float = enemies.x[i]
 	var ey: float = enemies.y[i]
+	var tx: float = enemies.aim_x[i]
+	var ty: float = enemies.aim_y[i]
+	var strike_r: float = float(cfg.get("strikeRadius", 36.0))
 	var player: PlayerState = world.player
-	var hit_player: bool = false
+	world.emit_lightning_arc(ex, ey, tx, ty, 0x77FFFF, 0.18)
+	world.fx.emit(FxIds.LIGHTNING_STRIKE, tx, ty, 0x77FFFF, strike_r)
 	if player.iframe_remain <= 0.0 and player.dash_remain <= 0.0 and player.parry_remain <= 0.0:
-		if player_dist <= range_v + player.radius + 20.0 and not SimEnemies.pillar_blocks_shot(world, ex, ey, player.x, player.y):
+		var pdx: float = player.x - tx
+		var pdy: float = player.y - ty
+		if pdx * pdx + pdy * pdy <= (strike_r + player.radius) * (strike_r + player.radius):
 			var dmg: float = float(cfg.get("damageCoeff", 12.0)) * SimLoop.difficulty_coeff(world)
 			world.fx.emit(FxIds.HURT, player.x, player.y, 0xFFE870)
 			world.damage_player(dmg)
-			hit_player = true
+			world.struck_by_lightning_elite = true
 	var max_bounces: int = int(cfg.get("maxBounces", 2))
-	var bounce_range: float = float(cfg.get("bounceRange", 160.0))
-	var bx: float = player.x if hit_player else ex
-	var by: float = player.y if hit_player else ey
+	var bounce_range: float = float(cfg.get("bounceRange", 150.0))
+	var bx: float = tx
+	var by: float = ty
 	var hit_obs: Dictionary = {}
+	var hit_elites: Dictionary = {i: true}
 	for _b: int in max_bounces:
+		var best_kind: int = 0
 		var best_idx: int = -1
 		var best_d2: float = bounce_range * bounce_range
 		for obs_idx: int in world.obstacles.cap:
 			if world.obstacles.alive[obs_idx] == 0 or hit_obs.has(obs_idx):
 				continue
 			var obs: SimObstacle = world.obstacles.items[obs_idx]
-			if obs.type != &"conduit" and obs.type != &"volatile":
-				continue
-			if obs.type == &"conduit" and obs.state == &"depleted":
-				continue
-			if obs.type == &"volatile" and obs.state == &"detonated":
+			if obs.type != &"volatile" or obs.state == &"detonated":
 				continue
 			var odx: float = obs.x - bx
 			var ody: float = obs.y - by
@@ -216,21 +245,41 @@ static func _fire_chain_lightning(
 			if d2 <= best_d2:
 				best_d2 = d2
 				best_idx = obs_idx
+				best_kind = 1
+		for e_idx: int in enemies.cap:
+			if enemies.alive[e_idx] == 0 or hit_elites.has(e_idx):
+				continue
+			if enemies.role[e_idx] != EnemyPool.ROLE_ELITE or enemies.affix[e_idx] != "chain_lightning":
+				continue
+			var edx: float = enemies.x[e_idx] - bx
+			var edy: float = enemies.y[e_idx] - by
+			var d2: float = edx * edx + edy * edy
+			if d2 <= best_d2:
+				best_d2 = d2
+				best_idx = e_idx
+				best_kind = 2
 		if best_idx < 0:
 			break
-		hit_obs[best_idx] = true
-		var target_obs: SimObstacle = world.obstacles.items[best_idx]
-		if target_obs.type == &"conduit":
-			SimObstacles.charge_conduit(world, best_idx, 1)
-		elif target_obs.type == &"volatile":
+		if best_kind == 1:
+			hit_obs[best_idx] = true
+			var target_obs: SimObstacle = world.obstacles.items[best_idx]
 			if target_obs.state == &"intact":
 				target_obs.state = &"primed"
 				target_obs.timer = float(DictUtil.d(world.catalog.obstacles, "volatile").get("prime", 0.4))
 			else:
 				target_obs.timer = minf(target_obs.timer, 0.4)
-		world.fx.emit(FxIds.HIT, target_obs.x, target_obs.y, 0xFFE870)
-		bx = target_obs.x
-		by = target_obs.y
+			world.emit_lightning_arc(bx, by, target_obs.x, target_obs.y, 0xFFE870, 0.18)
+			world.fx.emit(FxIds.LIGHTNING_STRIKE, target_obs.x, target_obs.y, 0xFFE870, 20.0)
+			bx = target_obs.x
+			by = target_obs.y
+		else:
+			hit_elites[best_idx] = true
+			var nx: float = enemies.x[best_idx]
+			var ny: float = enemies.y[best_idx]
+			world.emit_lightning_arc(bx, by, nx, ny, 0x77FFFF, 0.20)
+			world.fx.emit(FxIds.LIGHTNING_STRIKE, nx, ny, 0x77FFFF, 18.0)
+			bx = nx
+			by = ny
 
 
 static func _step_chase(
@@ -397,7 +446,7 @@ static func _step_charger(
 			if world.obstacles.alive[obs_idx] == 0:
 				continue
 			var obs: SimObstacle = world.obstacles.items[obs_idx]
-			if obs.type != &"pillar":
+			if not SimObstacles.stuns_charger(world, obs):
 				continue
 			if SimCollision.point_to_segment(obs.x, obs.y, prev_x, prev_y, enemies.x[i], enemies.y[i]) <= obs.radius + enemies.radius[i]:
 				var split: Vector4 = SimCollision.push_circles(enemies.x[i], enemies.y[i], enemies.radius[i], obs.x, obs.y, obs.radius, 1.0, 0.0)
@@ -701,7 +750,7 @@ static func _deflect(
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
-		if not SimObstacles.is_solid(obs.type):
+		if not SimObstacles.is_solid_obs(world, obs):
 			continue
 		var reach: float = obs.radius + radius + 10.0
 		var ox: float = x - obs.x
@@ -777,3 +826,112 @@ static func _local_speed_mul(world: SimWorld, index: int) -> float:
 			mul *= float(DictUtil.d(cfg, "hazard").get("enemySpeedMul", 0.85))
 			break
 	return mul
+
+
+static func _step_rift_warden(
+	world: SimWorld,
+	i: int,
+	ai: Dictionary,
+	target: Vector2,
+	dx: float,
+	dy: float,
+	dist: float,
+	dt: float,
+	speed: float,
+	rooted: bool,
+) -> void:
+	var enemies: EnemyPool = world.enemies
+	if enemies.ai_state[i] == EnemyPool.AI_STATE_STUN:
+		enemies.windup[i] = 0.0
+		return
+	if enemies.ai_state[i] == EnemyPool.AI_STATE_WINDUP or enemies.windup[i] > 0.0:
+		enemies.windup[i] -= dt
+		if enemies.windup[i] <= 0.0:
+			enemies.windup[i] = 0.0
+			enemies.ai_state[i] = EnemyPool.AI_STATE_DEFAULT
+			enemies.attack_remain[i] = 0.35
+			if enemies.anim_name[i] == "attack-nova":
+				enemies.attack_cd[i] = float(ai.get("riftNovaCooldown", 4.2))
+				_execute_rift_nova(world, i, ai)
+			else:
+				enemies.attack_cd[i] = float(ai.get("cleaveCooldown", 2.0))
+				var cleave_ai: Dictionary = {
+					"slashRadius": float(ai.get("cleaveRadius", 90.0)),
+					"arcDeg": float(ai.get("cleaveAngle", 120.0)),
+					"damage": float(ai.get("cleaveDamage", 18.0)),
+				}
+				_execute_cleave(world, i, cleave_ai)
+		return
+	var cleave_r: float = float(ai.get("cleaveRadius", 90.0))
+	var nova_r: float = float(ai.get("riftNovaRadius", 110.0))
+	if not rooted and enemies.attack_cd[i] <= 0.0:
+		var use_nova: bool = (enemies.state_timer[i] > 0.5) or dist > cleave_r * 0.95
+		if use_nova and dist <= nova_r * 1.4:
+			enemies.state_timer[i] = 0.0
+			enemies.ai_state[i] = EnemyPool.AI_STATE_WINDUP
+			enemies.windup[i] = float(ai.get("riftNovaWindup", 0.90))
+			enemies.aim_x[i] = target.x
+			enemies.aim_y[i] = target.y
+			enemies.anim_name[i] = "attack-nova"
+			return
+		if dist <= cleave_r:
+			enemies.state_timer[i] = 1.0
+			enemies.ai_state[i] = EnemyPool.AI_STATE_WINDUP
+			enemies.windup[i] = float(ai.get("cleaveWindup", 0.60))
+			enemies.aim_x[i] = target.x
+			enemies.aim_y[i] = target.y
+			enemies.anim_name[i] = "attack"
+			return
+	var hold: float = SimEnemies.chase_attack_range(enemies.radius[i], world.player.radius)
+	if not rooted and dist > hold and dist > 0.001:
+		var stride: float = minf(speed * dt, dist - hold)
+		var mx: float = (dx / dist) * stride
+		var my: float = (dy / dist) * stride
+		var deflected: Vector2 = _deflect(world, enemies.x[i], enemies.y[i], enemies.radius[i], mx, my, target.x, target.y)
+		enemies.x[i] += deflected.x
+		enemies.y[i] += deflected.y
+	if not rooted:
+		_place_at_hold(enemies, i, target, hold)
+
+
+static func _execute_rift_nova(world: SimWorld, i: int, ai: Dictionary) -> void:
+	var enemies: EnemyPool = world.enemies
+	var ex: float = enemies.x[i]
+	var ey: float = enemies.y[i]
+	var nova_r: float = float(ai.get("riftNovaRadius", 110.0))
+	var coeff: float = SimLoop.difficulty_coeff(world)
+	world.fx.emit(FxIds.MONOLITH_RIFT_OPENED, ex, ey, 0x77FFFF, nova_r)
+	var player: PlayerState = world.player
+	if player.iframe_remain <= 0.0 and player.dash_remain <= 0.0 and player.parry_remain <= 0.0:
+		if SimCollision.circles_overlap(ex, ey, nova_r, player.x, player.y, player.radius):
+			world.fx.emit(FxIds.HURT, player.x, player.y, 0x77FFFF)
+			world.damage_player(float(ai.get("riftNovaDamage", 16.0)) * coeff)
+	var bolt_count: int = maxi(1, int(ai.get("boltCount", 6)))
+	var bolt_spd: float = float(ai.get("boltSpeed", 210.0))
+	var bolt_life: float = float(ai.get("boltLifetime", 2.2))
+	var bolt_r: float = float(ai.get("boltRadius", 7.0))
+	var bolt_dmg: float = float(ai.get("boltDamage", 11.0)) * coeff
+	var muzzle: float = enemies.radius[i] + 8.0
+	for k: int in bolt_count:
+		var ang: float = (float(k) / float(bolt_count)) * TAU
+		var nx: float = cos(ang)
+		var ny: float = sin(ang)
+		world.projectiles.spawn(
+			ex + nx * muzzle,
+			ey + ny * muzzle,
+			nx,
+			ny,
+			bolt_spd,
+			bolt_life,
+			bolt_r,
+			bolt_dmg,
+			ProjectilePool.TEAM_ENEMY,
+			0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			false,
+			"aether",
+		)

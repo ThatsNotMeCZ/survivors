@@ -182,6 +182,168 @@
         { "op": "pct", "stat": "critChance", "value": 0.12 }
       ],
       "lore": "A luminous shard of perfected red stone recovered from the Aether Vault. Its resonant pulse sharpens every art into a decisive stroke."
+    },
+    {
+      "id": "alchemists-loupe",
+      "name": "Alchemist's Loupe",
+      "rarity": "common",
+      "stack": "linear",
+      "hooks": [
+        { "op": "pct", "stat": "critChance", "value": 0.10 }
+      ],
+      "lore": "A brass jeweler's loupe set with a facet of clear quartz. Through its ring, hairline fractures in bone and iron alike gleam bright as day."
+    },
+    {
+      "id": "serrated-stylus",
+      "name": "Serrated Stylus",
+      "rarity": "common",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-hit", "stat": "vitriolBleed", "value": 0.12 }
+      ],
+      "lore": "A notched iron scribing tool dipped in fuming vitriol. Even a glancing scratch leaves caustic salt eating deeper into the wound."
+    },
+    {
+      "id": "quicksilver-caltrops",
+      "name": "Quicksilver Caltrops",
+      "rarity": "common",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-utility", "stat": "caltrops", "value": 3 }
+      ],
+      "lore": "Spiked steel stars anointed with cold mercury. Whenever you slip through danger, they scatter in your wake to hamstring pursuing dross."
+    },
+    {
+      "id": "fulminate-pinch",
+      "name": "Fulminate Pinch",
+      "rarity": "uncommon",
+      "stack": "linear",
+      "hooks": [
+        { "op": "add", "stat": "critDamage", "value": 0.40 }
+      ],
+      "lore": "A folded paper packet of volatile yellow sulfur. A single spark at a weak seam turns a lucky graze into a shattering detonation."
+    },
+    {
+      "id": "ashen-bellows",
+      "name": "Ashen Bellows",
+      "rarity": "common",
+      "stack": "linear",
+      "hooks": [
+        { "op": "pct", "stat": "heatDecayMul", "value": 0.25 }
+      ],
+      "lore": "Scorched leather bellows fitted with brass intake valves. Draws cool chamber air through your core so the furnace cools swiftly between volleys.",
+      "unlock": {
+        "type": "run-critical-vents",
+        "count": 5,
+        "label": "Trigger 5 Critical Vents in a single working"
+      }
+    },
+    {
+      "id": "lodestone-seal",
+      "name": "Lodestone Seal",
+      "rarity": "common",
+      "stack": "linear",
+      "hooks": [
+        { "op": "pct", "stat": "circleChargeRate", "value": 0.20 }
+      ],
+      "lore": "A heavy hexagonal lodestone stamped with a gilded triangle. Pulls ambient ley-lines inward, hastening the charging of every Transmutation Circle and Obelisk.",
+      "unlock": {
+        "type": "stage1-circle-clear-under-sec",
+        "count": 180,
+        "label": "Complete the Stage 1 Transmutation Circle before 3:00"
+      }
+    },
+    {
+      "id": "sanguine-lancet",
+      "name": "Sanguine Lancet",
+      "rarity": "uncommon",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-crit", "stat": "hp", "value": 3.0 }
+      ],
+      "lore": "A curved surgical vein-blade that siphons vaporized vitae on every decisive strike, knitting cracked clay back together.",
+      "unlock": {
+        "type": "stage-crits",
+        "count": 30,
+        "label": "Land 30 Critical Strikes in a single chamber"
+      }
+    },
+    {
+      "id": "phosphor-gland",
+      "name": "Phosphor Gland",
+      "rarity": "uncommon",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-kill", "stat": "corpseBlast", "value": 1.20 }
+      ],
+      "lore": "A pulsing organ bound in brass mesh. Slain husks ignite with trapped white phosphorus moments after collapse, searing the pack around them.",
+      "unlock": {
+        "type": "volatile-elite-kill",
+        "count": 1,
+        "label": "Slay an Elite using a Volatile detonation"
+      }
+    },
+    {
+      "id": "homunculus-sting",
+      "name": "Homunculus Sting",
+      "rarity": "uncommon",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-hit", "stat": "homingDart", "value": 0.10 }
+      ],
+      "lore": "A tiny winged dart housed in a brass sleeve. Every strike risks waking the construct inside, loosing a seeking needle of molten mercury.",
+      "unlock": {
+        "type": "sealed-monolith-pickup",
+        "count": 1,
+        "label": "Break the seals of a Sealed Monolith and claim its relic"
+      }
+    },
+    {
+      "id": "leyden-coil",
+      "name": "Leyden Coil",
+      "rarity": "uncommon",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-hit", "stat": "chainArc", "value": 0.15 }
+      ],
+      "lore": "A copper-bound condenser jar crackling with captive storm-charge. Strikes arc out into nearby dross in jagged cyan forks.",
+      "unlock": {
+        "type": "run-flawless-lightning-elites",
+        "count": 3,
+        "label": "Slay 3 Chain Lightning Elites in one working without being struck by their lightning"
+      }
+    },
+    {
+      "id": "unstable-retort",
+      "name": "Unstable Retort",
+      "rarity": "rare",
+      "stack": "linear",
+      "hooks": [
+        { "op": "on-critical-vent", "stat": "homingShards", "value": 5 },
+        { "op": "pct", "stat": "heatGainMul", "value": 0.35 }
+      ],
+      "lore": "A pressurized glass bulb banded in straining brass hoops. Builds crucible heat dangerously fast, yet every Critical Vent shatters into five seeking shards.",
+      "unlock": {
+        "type": "boss-kill-with-3-backfires",
+        "count": 1,
+        "label": "Trigger 3 Backfires during a single Guardian duel and prevail"
+      }
+    },
+    {
+      "id": "janus-scale",
+      "name": "Janus Scale",
+      "rarity": "lunar",
+      "stack": "linear",
+      "hooks": [
+        { "op": "add", "stat": "critDamage", "value": 1.25 },
+        { "op": "pct", "stat": "nonCritDamage", "value": -0.40 }
+      ],
+      "lore": "Two-faced lunar scales whose cold fire rewards only true strikes. Glancing blows wither to ash, while critical hits split the heavens.",
+      "unlock": {
+        "type": "boss-kill-with-lunar",
+        "count": 1,
+        "label": "Slay any Guardian while bearing a Lunar relic"
+      }
     }
   ]
 }

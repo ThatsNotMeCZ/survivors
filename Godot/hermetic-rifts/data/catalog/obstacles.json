@@ -1,7 +1,7 @@
 {
   "version": 1,
   "counts": {
-    "pillar": 48,
+    "prop": 48,
     "hazard": 26,
     "volatile": 30
   },
@@ -18,8 +18,88 @@
     "teleporterKeepOut": 460,
     "minSpacing": 240
   },
-  "pillar": {
-    "radius": 28
+  "props": {
+    "furnace": {
+      "name": "Obsidian Furnace",
+      "sprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover",
+      "vfx": {
+        "type": "chimney_fire",
+        "offsetY": -72,
+        "width": 36,
+        "height": 44
+      }
+    },
+    "frozen-bollard": {
+      "name": "Frozen Bollard",
+      "sprite": "frozen-bollard",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    },
+    "glacial-monolith": {
+      "name": "Glacial Monolith",
+      "sprite": "glacial-monolith",
+      "fallbackSprite": "frozen-bollard",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    },
+    "alchemical-trellis": {
+      "name": "Alchemical Trellis",
+      "sprite": "alchemical-trellis",
+      "fallbackSprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    },
+    "copper-coil": {
+      "name": "Copper Coil",
+      "sprite": "copper-coil",
+      "fallbackSprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    },
+    "astral-obelisk": {
+      "name": "Astral Obelisk",
+      "sprite": "astral-obelisk",
+      "fallbackSprite": "frozen-bollard",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    },
+    "philosophers-column": {
+      "name": "Philosopher's Column",
+      "sprite": "philosophers-column",
+      "fallbackSprite": "furnace",
+      "radius": 28,
+      "solid": true,
+      "blocksProjectiles": true,
+      "blocksLos": true,
+      "stunsCharger": true,
+      "function": "cover"
+    }
   },
   "hazard": {
     "radius": 68,
@@ -49,15 +129,6 @@
     "slowDuration": 1.5,
     "slowMul": 0.75
   },
-  "resonanceConduit": {
-    "count": 10,
-    "radius": 22,
-    "chargesRequired": 3,
-    "dischargeRadius": 140.0,
-    "dischargeDamageCoeff": 22.0,
-    "dischargeStunDuration": 0.45,
-    "rechargeDuration": 8.0
-  },
   "siphonObelisk": {
     "countPerStage": {
       "min": 2,
@@ -86,6 +157,18 @@
       "healPct": 0.35
     }
   },
+  "sealedMonolith": {
+    "spawnChancePerStage": 0.35,
+    "pillarRadius": 28,
+    "anchorCount": 2,
+    "anchorRadius": 14,
+    "anchorHp": 30,
+    "anchorMinDistFromPillar": 220,
+    "anchorMaxDistFromPillar": 520,
+    "fodderSpawnCount": 6,
+    "miniBossId": "rift-guardian",
+    "rewardItemId": "homunculus-sting"
+  },
   "alchemyReactions": {
     "reactionCooldown": 4.0,
     "vitriolFlash": {
@@ -104,37 +187,51 @@
   },
   "biomes": {
     "cinder-yard": {
-      "pillar": "Obsidian Kiln",
+      "props": [
+        { "id": "furnace", "weight": 1.0 }
+      ],
       "hazard": "Slag Fissure",
       "volatile": "Brimstone Urn"
     },
     "rime-dock": {
-      "pillar": "Frozen Bollard",
+      "props": [
+        { "id": "frozen-bollard", "weight": 1.0 }
+      ],
       "hazard": "Brine Pool",
       "volatile": "Pressurized Rime Cask"
     },
     "putrid-conservatory": {
-      "pillar": "Alchemical Trellis",
+      "props": [
+        { "id": "alchemical-trellis", "weight": 1.0 }
+      ],
       "hazard": "Vitriol Bog",
       "volatile": "Fermenting Flask"
     },
     "fulmination-foundry": {
-      "pillar": "Copper Coil",
+      "props": [
+        { "id": "copper-coil", "weight": 1.0 }
+      ],
       "hazard": "Voltaic Trench",
       "volatile": "Fulminate Leyden Jar"
     },
     "glacial-tomb": {
-      "pillar": "Glacial Monolith",
+      "props": [
+        { "id": "glacial-monolith", "weight": 1.0 }
+      ],
       "hazard": "Permafrost Crevasse",
       "volatile": "Volatile Ice Chunk"
     },
     "aether-vault": {
-      "pillar": "Astral Obelisk",
+      "props": [
+        { "id": "astral-obelisk", "weight": 1.0 }
+      ],
       "hazard": "Aether Rift Pool",
       "volatile": "Condensed Aether Vessel"
     },
     "prima-materia-core": {
-      "pillar": "Philosopher's Column",
+      "props": [
+        { "id": "philosophers-column", "weight": 1.0 }
+      ],
       "hazard": "Prima Materia Well",
       "volatile": "Crucible Shard"
     }

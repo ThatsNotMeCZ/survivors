@@ -274,7 +274,7 @@ static func _chambers_lore(rec: ArchiveRecords, catalog: Catalog) -> Control:
 		panel_in.add_child(_body_label(Loc.stage_lore(sid) if visited else Loc.t("ui.archives.lore.chamber.unseen_lore"), not visited))
 		var details := _cards_grid(2)
 		var denizens := _info_card(Loc.t("ui.archives.lore.chamber.denizens"), "", _denizen_line(stage, rec, catalog, visited))
-		var props := _info_card(Loc.t("ui.archives.lore.chamber.props"), "", _prop_line(sid, visited))
+		var props := _info_card(Loc.t("ui.archives.lore.chamber.props"), "", _prop_line(sid, catalog, visited))
 		details.add_child(denizens)
 		details.add_child(props)
 		panel_in.add_child(details)
@@ -669,10 +669,21 @@ static func _denizen_line(stage: Dictionary, rec: ArchiveRecords, catalog: Catal
 	return Loc.t("ui.archives.lore.chamber.denizens.seen").replace("{hunts}", _seen_name(String(stage.get("fodder", "")), rec, catalog)).replace("{spits}", _optional_entity(String(stage.get("ranged", "")), rec, catalog)).replace("{lances}", _optional_entity(String(stage.get("sniper", "")), rec, catalog)).replace("{warden}", _seen_name(String(stage.get("elite", "")), rec, catalog)).replace("{guardian}", _seen_name(String(stage.get("boss", "")), rec, catalog))
 
 
-static func _prop_line(stage_id: String, visited: bool) -> String:
+static func _prop_line(stage_id: String, catalog: Catalog, visited: bool) -> String:
 	if not visited:
 		return Loc.t("ui.archives.lore.chamber.props.unseen")
-	return "%s. %s. %s." % [Loc.t("obstacle.%s.pillar" % stage_id), Loc.t("obstacle.%s.hazard" % stage_id), Loc.t("obstacle.%s.volatile" % stage_id)]
+	var prop_names: Array[String] = []
+	var biomes: Dictionary = DictUtil.d(catalog.obstacles, "biomes")
+	var biome: Dictionary = DictUtil.d(biomes, stage_id)
+	for entry: Variant in DictUtil.a(biome, "props"):
+		var pid: String = String(entry.get("id", "")) if typeof(entry) == TYPE_DICTIONARY else String(entry)
+		if pid != "":
+			var key: String = "obstacle.prop.%s.name" % pid
+			var localized: String = Loc.t(key)
+			prop_names.append(localized if localized != key else pid)
+	if prop_names.is_empty():
+		prop_names.append(Loc.t("obstacle.%s.pillar" % stage_id))
+	return "%s. %s. %s." % [", ".join(prop_names), Loc.t("obstacle.%s.hazard" % stage_id), Loc.t("obstacle.%s.volatile" % stage_id)]
 
 
 static func _seen_name(entity_id: String, rec: ArchiveRecords, catalog: Catalog) -> String:
@@ -784,9 +795,21 @@ static func _format_hook(hook_v: Variant) -> Dictionary:
 	var sign_s: String = "+" if value > 0.0 else ""
 	var shown: String = _format_hook_number(value)
 	if op == "on-kill":
+		if String(hook.get("stat", "")) == "corpseBlast":
+			return {"text": Loc.t("ui.archives.hook.on_kill_blast").replace("{value}", str(int(round(value * 100.0)))), "up": true}
 		return {"text": Loc.t("ui.archives.hook.on_kill").replace("{sign}", sign_s).replace("{value}", shown), "up": value > 0.0}
 	if op == "on-crit":
+		if String(hook.get("stat", "")) == "hp":
+			return {"text": Loc.t("ui.archives.hook.on_crit_heal").replace("{value}", shown), "up": true}
 		return {"text": Loc.t("ui.archives.hook.on_crit").replace("{value}", shown), "up": true}
+	if op == "on-hit":
+		var hstat: String = String(hook.get("stat", ""))
+		var hkey: String = "ui.archives.hook.on_hit_bleed" if hstat == "vitriolBleed" else ("ui.archives.hook.on_hit_dart" if hstat == "homingDart" else "ui.archives.hook.on_hit_chain")
+		return {"text": Loc.t(hkey).replace("{value}", str(int(round(value * 100.0)))), "up": true}
+	if op == "on-utility":
+		return {"text": Loc.t("ui.archives.hook.on_utility_caltrops").replace("{value}", shown), "up": true}
+	if op == "on-critical-vent":
+		return {"text": Loc.t("ui.archives.hook.on_vent_shards").replace("{value}", shown), "up": true}
 	var amount: String = "%s%d%%" % [sign_s, int(round(value * 100.0))] if op == "pct" else "%s%s" % [sign_s, shown]
 	var stat: String = String(hook.get("stat", ""))
 	var hurt: bool = stat == "radius" or stat == "cooldown"
@@ -1108,9 +1131,7 @@ static func _mount_entity(box: Control, id: String, seen: bool, animated: bool =
 static func _mount_item(box: Control, id: String, seen: bool) -> void:
 	var rect := _fit_tex()
 	rect.modulate = Color.WHITE if seen else Color(0.0, 0.0, 0.0, 1.0)
-	var path: String = "res://assets/sprites/items/%s.png" % id
-	if ResourceLoader.exists(path):
-		rect.texture = load(path) as Texture2D
+	rect.texture = UiAtlas.item_tex(id)
 	box.add_child(rect)
 
 

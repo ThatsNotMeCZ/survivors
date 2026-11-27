@@ -40,6 +40,10 @@ static func try_skills(world: SimWorld, input: InputFrame) -> void:
 			is_vent = world.player.try_critical_vent(overheat_cfg, world.fx, world.player.x, world.player.y)
 		for effect_v: Variant in skill.get("effects", []):
 			_apply(world, input, effect_v, slot, element, is_vent)
+		if slot == InputFrame.SLOT_UTILITY:
+			_trigger_utility_caltrops(world, input)
+		if is_vent:
+			_trigger_retort_shards(world)
 		if slot == InputFrame.SLOT_PRIMARY:
 			world.player.add_primary_heat(float(skill.get("heatGain", 0.065)), world)
 		var cd: float = float(skill.get("cooldown", 1.0)) * world.stats.cooldown_mul
@@ -263,9 +267,11 @@ static func _swing_melee_arc(
 		if dist > world.player.radius + world.enemies.radius[e] + 8.0 and dist > 0.001:
 			if (dx / dist) * aim.x + (dy / dist) * aim.y < cos_half:
 				continue
-		var is_crit: bool = world.randf() < world.stats.crit_chance
-		var dmg: float = base_dmg * (world.stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = world.roll_player_damage(base_dmg)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(world, e, dmg)
+		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFF4C8)
 		if is_crit:
 			any_crit = true
@@ -360,9 +366,11 @@ static func _perform_calcinatio_slam(
 			continue
 		if not SimCollision.circles_overlap(clamped.x, clamped.y, slam_r, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		var is_crit: bool = world.randf() < world.stats.crit_chance
-		var dmg: float = base_dmg * (world.stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = world.roll_player_damage(base_dmg)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(world, e, dmg)
+		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFAA55)
 		if is_crit:
 			any_crit = true
@@ -489,9 +497,11 @@ static func _ring_censure_bell(
 			continue
 		if not SimCollision.circles_overlap(px, py, rad, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		var is_crit: bool = world.randf() < world.stats.crit_chance
-		var dmg: float = base_dmg * (world.stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = world.roll_player_damage(base_dmg)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(world, e, dmg)
+		world.trigger_on_hit(e, base_dmg, dmg, true)
 		if is_crit:
 			any_crit = true
 		if world.enemies.alive[e] != 0:
@@ -592,9 +602,11 @@ static func _perform_celestial_swap(world: SimWorld, effect: Dictionary, element
 			continue
 		if not SimCollision.circles_overlap(clamped.x, clamped.y, arr_r, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		var is_crit: bool = world.randf() < world.stats.crit_chance
-		var dmg: float = arr_dmg * (world.stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = world.roll_player_damage(arr_dmg)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(world, e, dmg)
+		world.trigger_on_hit(e, arr_dmg, dmg, true)
 		if is_crit:
 			any_crit = true
 		if world.enemies.alive[e] != 0:
@@ -629,9 +641,11 @@ static func _cast_nova_burst(
 			continue
 		if not SimCollision.circles_overlap(px, py, rad, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		var is_crit: bool = world.randf() < world.stats.crit_chance
-		var dmg: float = base_dmg * (world.stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = world.roll_player_damage(base_dmg)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(world, e, dmg)
+		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFF4C8)
 		if is_crit:
 			any_crit = true
@@ -679,7 +693,7 @@ static func _push_out_pillars(world: SimWorld, px: float, py: float, r: float) -
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
-		if obs.type != &"pillar":
+		if not SimObstacles.is_solid_obs(world, obs) or obs.type != &"prop":
 			continue
 		if SimCollision.circles_overlap(out_x, out_y, r, obs.x, obs.y, obs.radius):
 			var split: Vector4 = SimCollision.push_circles(out_x, out_y, r, obs.x, obs.y, obs.radius, 1.0, 0.0)
@@ -708,3 +722,68 @@ static func _start_dash(world: SimWorld, input: InputFrame, effect: Dictionary) 
 	world.player.dash_remain = float(effect.get("duration", 0.16))
 	world.player.iframe_remain = float(effect.get("iframe", 0.22))
 	world.fx.emit(FxIds.DASH, world.player.x, world.player.y, 0x9AD4FF)
+
+
+static func _trigger_utility_caltrops(world: SimWorld, input: InputFrame) -> void:
+	var stacks: int = SimStats.item_stacks(world.inventory, "quicksilver-caltrops")
+	if stacks <= 0:
+		return
+	var count: int = 3 + 2 * (stacks - 1)
+	var back_x: float = -input.move_x
+	var back_y: float = -input.move_y
+	var mag: float = sqrt(back_x * back_x + back_y * back_y)
+	if mag < 0.01:
+		var aim: Vector2 = _aim_dir(world)
+		back_x = -aim.x
+		back_y = -aim.y
+	else:
+		back_x /= mag
+		back_y /= mag
+	var base_ang: float = atan2(back_y, back_x)
+	var dmg: float = 8.0 * world.stats.damage_mul
+	var slow_dur: float = 1.5 * world.stats.control_duration_mul
+	for k: int in count:
+		var frac: float = 0.0 if count == 1 else (float(k) / float(count - 1) - 0.5)
+		var ang: float = base_ang + frac * deg_to_rad(80.0)
+		var dist: float = 18.0 + float(k % 2) * 10.0
+		var cx: float = world.player.x + cos(ang) * dist
+		var cy: float = world.player.y + sin(ang) * dist
+		world.zones.spawn_caltrop(cx, cy, 12.0, 4.0, dmg, 0.70, slow_dur)
+
+
+static func _trigger_retort_shards(world: SimWorld) -> void:
+	var stacks: int = SimStats.item_stacks(world.inventory, "unstable-retort")
+	if stacks <= 0:
+		return
+	var aim: Vector2 = _aim_dir(world)
+	var base_ang: float = atan2(aim.y, aim.x)
+	var count: int = 5
+	var spread_rad: float = deg_to_rad(56.0)
+	var dmg: float = 18.0 * world.stats.damage_mul * float(stacks)
+	var speed: float = 540.0 * world.stats.proj_speed_mul
+	var muzzle: float = world.player.radius + 8.0
+	for k: int in count:
+		var frac: float = float(k) / float(count - 1) - 0.5
+		var ang: float = base_ang + frac * spread_rad
+		var nx: float = cos(ang)
+		var ny: float = sin(ang)
+		world.projectiles.spawn(
+			world.player.x + nx * muzzle,
+			world.player.y + ny * muzzle,
+			nx,
+			ny,
+			speed,
+			2.2,
+			5.0,
+			dmg,
+			ProjectilePool.TEAM_PLAYER,
+			ProjectilePool.FLAG_HOMING | ProjectilePool.FLAG_PROC,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			false,
+			"fire",
+			"proc_shard",
+		)

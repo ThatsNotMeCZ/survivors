@@ -284,7 +284,8 @@ func _activate_primary(app: Node) -> void:
 			else:
 				app.resume_run()
 		"levelup":
-			_pick(app, 0)
+			if _levelup != null:
+				_levelup.begin_confirm_hold()
 		"recap":
 			app.start_run()
 		"settings":

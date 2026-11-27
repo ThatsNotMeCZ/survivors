@@ -19,7 +19,7 @@ static func resolve(
 		for hook: Variant in def.get("hooks", []):
 			var h: Dictionary = hook
 			var op: String = String(h.get("op", ""))
-			if op == "on-kill" or op == "on-crit":
+			if op == "on-kill" or op == "on-crit" or op == "on-hit" or op == "on-utility" or op == "on-critical-vent":
 				continue
 			var stat: String = String(h.get("stat", ""))
 			var amount: float = float(h.get("value", 0.0)) * float(stacks)
@@ -50,7 +50,18 @@ static func resolve(
 	stats.proj_speed_mul = maxf(0.25, (1.0 + float(add.get("projSpeed", 0.0))) * (1.0 + float(pct.get("projSpeed", 0.0))))
 	stats.control_duration_mul = maxf(0.25, (1.0 + float(add.get("controlDuration", 0.0))) * (1.0 + float(pct.get("controlDuration", 0.0))))
 	stats.elite_damage_mul = maxf(0.25, (1.0 + float(add.get("eliteDamage", 0.0))) * (1.0 + float(pct.get("eliteDamage", 0.0))))
+	stats.heat_decay_mul = maxf(0.25, (1.0 + float(add.get("heatDecayMul", 0.0))) * (1.0 + float(pct.get("heatDecayMul", 0.0))))
+	stats.heat_gain_mul = maxf(0.25, (1.0 + float(add.get("heatGainMul", 0.0))) * (1.0 + float(pct.get("heatGainMul", 0.0))))
+	stats.circle_charge_rate = maxf(0.25, (1.0 + float(add.get("circleChargeRate", 0.0))) * (1.0 + float(pct.get("circleChargeRate", 0.0))))
+	stats.non_crit_damage_mul = maxf(0.1, 1.0 + float(add.get("nonCritDamage", 0.0)) + float(pct.get("nonCritDamage", 0.0)))
 	return stats
+
+
+static func item_stacks(inventory: Array[ItemInstance], item_id: String) -> int:
+	for inst: ItemInstance in inventory:
+		if inst.id == item_id:
+			return maxi(1, inst.stacks)
+	return 0
 
 
 static func tonic_buffer_bonus(crucible_upgrades: Dictionary, catalog: Catalog) -> float:
@@ -106,4 +117,8 @@ static func _zero() -> Dictionary:
 		"projSpeed": 0.0,
 		"controlDuration": 0.0,
 		"eliteDamage": 0.0,
+		"heatDecayMul": 0.0,
+		"heatGainMul": 0.0,
+		"circleChargeRate": 0.0,
+		"nonCritDamage": 0.0,
 	}

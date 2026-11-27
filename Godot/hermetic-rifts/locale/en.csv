@@ -51,6 +51,7 @@ ui.pause.row.bosses,Bosses Slain:
 ui.pause.row.damage,Damage Dealt:
 ui.pause.row.items,Total Augmentations:
 ui.levelup.hint,Choose a tablet
+ui.levelup.hold_hint,Hold click (2s) to select
 ui.levelup.title,SELECT AUGMENTATION
 ui.levelup.rarity.common,Common
 ui.levelup.rarity.uncommon,Uncommon
@@ -630,8 +631,14 @@ obstacle.prima-materia-core.pillar,Philosopher's Column
 obstacle.prima-materia-core.hazard,Prima Materia Well
 obstacle.prima-materia-core.volatile,Crucible Shard
 obstacle.alchemical-vent.name,Alchemical Vent
-obstacle.resonance-conduit.name,Resonance Conduit
 obstacle.mercury-geode.name,Mercury Geode
+obstacle.prop.furnace.name,Obsidian Furnace
+obstacle.prop.frozen-bollard.name,Frozen Bollard
+obstacle.prop.glacial-monolith.name,Glacial Monolith
+obstacle.prop.alchemical-trellis.name,Alchemical Trellis
+obstacle.prop.copper-coil.name,Copper Coil
+obstacle.prop.astral-obelisk.name,Astral Obelisk
+obstacle.prop.philosophers-column.name,Philosopher's Column
 obstacle.obelisk-essence.name,Essence Obelisk
 obstacle.obelisk-reliquary.name,Reliquary Obelisk
 obstacle.obelisk-blood.name,Blood Obelisk
@@ -717,3 +724,53 @@ ui.archives.bestiary.behavior.hexer,Maintains range and plants delayed slowing h
 ui.archives.bestiary.behavior.spire,Stationary conductor that anchors voltaic tethers until shattered.
 ui.recap.row.essence_banked,Crucible Essence
 ui.recap.row.seals,Ascension Seals
+item.alchemists-loupe.name,Alchemist's Loupe
+item.alchemists-loupe.lore,"A brass jeweler's loupe set with a facet of clear quartz. Through its ring, hairline fractures in bone and iron alike gleam bright as day."
+item.serrated-stylus.name,Serrated Stylus
+item.serrated-stylus.lore,"A notched iron scribing tool dipped in fuming vitriol. Even a glancing scratch leaves caustic salt eating deeper into the wound."
+item.quicksilver-caltrops.name,Quicksilver Caltrops
+item.quicksilver-caltrops.lore,"Spiked steel stars anointed with cold mercury. Whenever you slip through danger, they scatter in your wake to hamstring pursuing dross."
+item.fulminate-pinch.name,Fulminate Pinch
+item.fulminate-pinch.lore,"A folded paper packet of volatile yellow sulfur. A single spark at a weak seam turns a lucky graze into a shattering detonation."
+item.ashen-bellows.name,Ashen Bellows
+item.ashen-bellows.lore,"Scorched leather bellows fitted with brass intake valves. Draws cool chamber air through your core so the furnace cools swiftly between volleys."
+item.lodestone-seal.name,Lodestone Seal
+item.lodestone-seal.lore,"A heavy hexagonal lodestone stamped with a gilded triangle. Pulls ambient ley-lines inward, hastening the charging of every Transmutation Circle and Obelisk."
+item.sanguine-lancet.name,Sanguine Lancet
+item.sanguine-lancet.lore,"A curved surgical vein-blade that siphons vaporized vitae on every decisive strike, knitting cracked clay back together."
+item.phosphor-gland.name,Phosphor Gland
+item.phosphor-gland.lore,"A pulsing organ bound in brass mesh. Slain husks ignite with trapped white phosphorus moments after collapse, searing the pack around them."
+item.homunculus-sting.name,Homunculus Sting
+item.homunculus-sting.lore,"A tiny winged dart housed in a brass sleeve. Every strike risks waking the construct inside, loosing a seeking needle of molten mercury."
+item.leyden-coil.name,Leyden Coil
+item.leyden-coil.lore,"A copper-bound condenser jar crackling with captive storm-charge. Strikes arc out into nearby dross in jagged cyan forks."
+item.unstable-retort.name,Unstable Retort
+item.unstable-retort.lore,"A pressurized glass bulb banded in straining brass hoops. Builds crucible heat dangerously fast, yet every Critical Vent shatters into five seeking shards."
+item.janus-scale.name,Janus Scale
+item.janus-scale.lore,"Two-faced lunar scales whose cold fire rewards only true strikes. Glancing blows wither to ash, while critical hits split the heavens."
+entity.rift-guardian.name,Rift-Bound Warden
+entity.rift-guardian.title,Keeper of the Sealed Monolith
+entity.rift-guardian.lore,"A hunched obsidian-and-brass construct stitched together with living rift seams. Unleashed when a Sealed Monolith's anchors shatter, it cleaves intruders and vents radial bolts of void."
+ui.archives.kind.mini_boss,Guards the Sealed Monolith
+ui.toast.relic_unlocked,Relic Unsealed: {name}
+ui.monolith.relic_prompt,{name}
+ui.monolith.rift_opened,The Sealed Monolith Tears Open!
+stat.heatDecayMul,Heat Cooling
+stat.heatGainMul,Heat Buildup
+stat.circleChargeRate,Circle Charge Rate
+stat.nonCritDamage,Non-Crit Damage
+ui.archives.hook.on_hit_bleed,{value}% Vitriol Bleed on hit
+ui.archives.hook.on_hit_dart,{value}% Homing Dart on hit
+ui.archives.hook.on_hit_chain,{value}% Chain Lightning on hit
+ui.archives.hook.on_crit_heal,+{value} HP on crit
+ui.archives.hook.on_kill_blast,{value}% Corpse Blast on kill
+ui.archives.hook.on_utility_caltrops,{value} Caltrops on utility
+ui.archives.hook.on_vent_shards,{value} Homing Shards on Critical Vent
+unlock.run-critical-vents.5,Trigger 5 Critical Vents in a single working
+unlock.stage1-circle-clear-under-sec.180,Complete the Stage 1 Transmutation Circle before 3:00
+unlock.stage-crits.30,Land 30 Critical Strikes in a single chamber
+unlock.volatile-elite-kill.1,Slay an Elite using a Volatile detonation
+unlock.sealed-monolith-pickup.1,Break the seals of a Sealed Monolith and claim its relic
+unlock.run-flawless-lightning-elites.3,Slay 3 Chain Lightning Elites in one working without being struck by their lightning
+unlock.boss-kill-with-3-backfires.1,Trigger 3 Backfires during a single Guardian duel and prevail
+unlock.boss-kill-with-lunar.1,Slay any Guardian while bearing a Lunar relic

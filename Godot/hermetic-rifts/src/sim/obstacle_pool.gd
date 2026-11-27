@@ -10,7 +10,7 @@ var next_id: int = 1
 
 
 static func obstacle_cap(counts: Dictionary, dynamic_hazards: int = 0) -> int:
-	return int(counts.get("pillar", 0)) + int(counts.get("hazard", 0)) + int(counts.get("volatile", 0)) + dynamic_hazards + 48
+	return int(counts.get("prop", counts.get("pillar", 0))) + int(counts.get("hazard", 0)) + int(counts.get("volatile", 0)) + dynamic_hazards + 48
 
 
 static func create(pool_cap: int, cell: float) -> ObstaclePool:

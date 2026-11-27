@@ -131,6 +131,22 @@ var tonic_buffer_hp: float = 0.0
 var overheat_decay_mul: float = 1.0
 var overheat_gain_mul: float = 1.0
 var _prev_stage_obelisks: int = 0
+var stage_crits: int = 0
+var max_stage_crits_run: int = 0
+var stage1_circle_clear_sec: float = 99999.0
+var volatile_elite_kills_run: int = 0
+var struck_by_lightning_elite: bool = false
+var flawless_lightning_elites_run: int = 0
+var boss_kill_with_3_backfires: bool = false
+var boss_kill_with_lunar: bool = false
+var sealed_monolith_pickups_run: int = 0
+var synced_volatile_elite_kills: int = 0
+var synced_monolith_pickups: int = 0
+var synced_boss_3backfires: bool = false
+var synced_boss_lunar: bool = false
+var newly_unlocked_relics: Array[String] = []
+var relic_pickups: Array[Dictionary] = []
+var lightning_arcs: Array[Dictionary] = []
 var offer_rng: SimRng
 var combat_rng: RandomNumberGenerator
 
@@ -195,7 +211,7 @@ static func create(
 	world.player.max_hp = world.stats.max_hp
 	world.player.speed = world.stats.speed
 	world.player.skill_cd = InputFrame.empty_cds()
-	_sync_player_bellows(world.player, bellows_lvl, world.overheat_decay_mul, world.overheat_gain_mul)
+	_sync_player_bellows(world.player, bellows_lvl, world.overheat_decay_mul * world.stats.heat_decay_mul, world.overheat_gain_mul * world.stats.heat_gain_mul)
 	if unlocked.is_empty():
 		for item_def: Dictionary in cat.items:
 			world.unlocked_items[String(item_def.get("id", ""))] = true
@@ -278,6 +294,8 @@ func step(frames: Array[InputFrame], dt: float) -> void:
 	stage_time += dt
 	SimSkills.tick_cooldowns(self, dt)
 	player.iframe_remain = maxf(0.0, player.iframe_remain - dt)
+	player.lancet_icd_remain = maxf(0.0, player.lancet_icd_remain - dt)
+	_tick_lightning_arcs(dt)
 	player.tick_heat(dt, catalog.loop.get("overheat", {}))
 	if player.parry_remain > 0.0:
 		player.parry_remain = maxf(0.0, player.parry_remain - dt)
@@ -305,6 +323,7 @@ func step(frames: Array[InputFrame], dt: float) -> void:
 		player.vx = 0.0
 		player.vy = 0.0
 		player.dash_remain = 0.0
+	projectiles.step_homing(enemies, dt)
 	projectiles.step(dt)
 	_detonate_impacts()
 	SimDirector.step(self, dt)
@@ -322,6 +341,7 @@ func step(frames: Array[InputFrame], dt: float) -> void:
 	_sync_run_counters()
 	SimPickups.step_gems(self, dt)
 	SimPickups.step_lores(self, dt)
+	SimPickups.step_relics(self, dt)
 	SimLoop.step(self, dt)
 	_sync_run_counters()
 	SimLevel.open_bonus_draft_if_ready(self)
@@ -459,9 +479,11 @@ func _trigger_bulwark_counter() -> void:
 			var dot: float = (ex / ed) * ux + (ey / ed) * uy
 			if dot < cos_half:
 				continue
-		var is_crit: bool = randf() < stats.crit_chance
-		var dmg: float = c_dmg_base * (stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = roll_player_damage(c_dmg_base)
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
 		SimEnemies.apply_damage(self, e, dmg)
+		trigger_on_hit(e, c_dmg_base, dmg, true)
 		fx.emit(FxIds.HIT, enemies.x[e], enemies.y[e], 0xFF4422 if is_crit else 0xFFC070)
 		if is_crit:
 			any_crit = true
@@ -482,11 +504,137 @@ func heal_player(amount: float) -> void:
 
 func trigger_on_crit() -> void:
 	var refund: float = SimStats.on_crit_cooldown_refund(inventory, catalog)
-	if refund <= 0.0:
+	if refund > 0.0:
+		for slot: StringName in InputFrame.SLOTS:
+			if float(player.skill_cd[slot]) > 0.0:
+				player.skill_cd[slot] = maxf(0.0, float(player.skill_cd[slot]) - refund)
+	var lancet_stacks: int = SimStats.item_stacks(inventory, "sanguine-lancet")
+	if lancet_stacks > 0 and player.lancet_icd_remain <= 0.0 and player.hp > 0.0:
+		heal_player(3.0 * float(lancet_stacks))
+		player.lancet_icd_remain = 0.15
+
+
+func roll_player_damage(base_dmg: float) -> Dictionary:
+	var is_crit: bool = randf() < stats.crit_chance
+	if is_crit:
+		stage_crits += 1
+		max_stage_crits_run = maxi(max_stage_crits_run, stage_crits)
+		return {"damage": base_dmg * stats.crit_mul, "is_crit": true}
+	return {"damage": base_dmg * stats.non_crit_damage_mul, "is_crit": false}
+
+
+func emit_lightning_arc(x1: float, y1: float, x2: float, y2: float, color: int = 0x77FFFF, dur: float = 0.18) -> void:
+	lightning_arcs.append({
+		"x1": x1,
+		"y1": y1,
+		"x2": x2,
+		"y2": y2,
+		"color": color,
+		"remain": dur,
+		"duration": dur,
+	})
+
+
+func _tick_lightning_arcs(dt: float) -> void:
+	if lightning_arcs.is_empty():
 		return
-	for slot: StringName in InputFrame.SLOTS:
-		if float(player.skill_cd[slot]) > 0.0:
-			player.skill_cd[slot] = maxf(0.0, float(player.skill_cd[slot]) - refund)
+	var write_idx: int = 0
+	for i: int in lightning_arcs.size():
+		var arc: Dictionary = lightning_arcs[i]
+		var rem: float = float(arc.get("remain", 0.0)) - dt
+		if rem > 0.0:
+			arc["remain"] = rem
+			lightning_arcs[write_idx] = arc
+			write_idx += 1
+	lightning_arcs.resize(write_idx)
+
+
+func trigger_on_hit(enemy: int, base_dmg: float, hit_dmg: float, allow_procs: bool = true) -> void:
+	if not allow_procs or enemy < 0 or enemy >= enemies.cap:
+		return
+	var stylus_stacks: int = SimStats.item_stacks(inventory, "serrated-stylus")
+	if stylus_stacks > 0 and enemies.alive[enemy] != 0 and enemies.corpse_remain[enemy] <= 0.0:
+		var bleed_chance: float = minf(1.0, 0.12 * float(stylus_stacks))
+		if combat_rng.randf() < bleed_chance:
+			var bleed_dps: float = (maxf(1.0, base_dmg) * 1.20) / 3.0
+			enemies.apply_bleed(enemy, bleed_dps, 3.0)
+	var sting_stacks: int = SimStats.item_stacks(inventory, "homunculus-sting")
+	if sting_stacks > 0 and combat_rng.randf() < 0.10:
+		var target_e: int = -1
+		var best_d2: float = INF
+		for e: int in enemies.cap:
+			if enemies.alive[e] == 0 or enemies.corpse_remain[e] > 0.0:
+				continue
+			var edx: float = enemies.x[e] - player.x
+			var edy: float = enemies.y[e] - player.y
+			var d2: float = edx * edx + edy * edy
+			if d2 < best_d2:
+				best_d2 = d2
+				target_e = e
+		var dir_x: float = 1.0
+		var dir_y: float = 0.0
+		if target_e >= 0 and best_d2 > 0.001:
+			var d: float = sqrt(best_d2)
+			dir_x = (enemies.x[target_e] - player.x) / d
+			dir_y = (enemies.y[target_e] - player.y) / d
+		else:
+			var adx: float = aim_x - player.x
+			var ady: float = aim_y - player.y
+			var alen: float = sqrt(adx * adx + ady * ady)
+			if alen > 0.001:
+				dir_x = adx / alen
+				dir_y = ady / alen
+		var dart_dmg: float = maxf(1.0, base_dmg) * (2.20 + 1.50 * float(sting_stacks - 1))
+		projectiles.spawn(
+			player.x + dir_x * (player.radius + 6.0),
+			player.y + dir_y * (player.radius + 6.0),
+			dir_x,
+			dir_y,
+			640.0 * stats.proj_speed_mul,
+			2.0,
+			5.0,
+			dart_dmg,
+			ProjectilePool.TEAM_PLAYER,
+			ProjectilePool.FLAG_HOMING | ProjectilePool.FLAG_PROC,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			false,
+			"mercury",
+			"proc_dart",
+		)
+	var coil_stacks: int = SimStats.item_stacks(inventory, "leyden-coil")
+	if coil_stacks > 0 and combat_rng.randf() < 0.15:
+		var bounces: int = 2 + 2 * (coil_stacks - 1)
+		var bounce_r: float = 120.0 + 25.0 * float(coil_stacks - 1)
+		var arc_dmg: float = maxf(1.0, hit_dmg) * 0.60
+		var bx: float = enemies.x[enemy]
+		var by: float = enemies.y[enemy]
+		var visited: Dictionary = {enemy: true}
+		for _b: int in bounces:
+			var next_e: int = -1
+			var best_d2: float = bounce_r * bounce_r
+			for e: int in enemies.cap:
+				if enemies.alive[e] == 0 or enemies.corpse_remain[e] > 0.0 or visited.has(e):
+					continue
+				var edx: float = enemies.x[e] - bx
+				var edy: float = enemies.y[e] - by
+				var d2: float = edx * edx + edy * edy
+				if d2 <= best_d2:
+					best_d2 = d2
+					next_e = e
+			if next_e < 0:
+				break
+			visited[next_e] = true
+			var tx: float = enemies.x[next_e]
+			var ty: float = enemies.y[next_e]
+			emit_lightning_arc(bx, by, tx, ty, 0x77FFFF, 0.18)
+			fx.emit(FxIds.LIGHTNING_STRIKE, tx, ty, 0x77FFFF, 18.0)
+			SimEnemies.apply_damage(self, next_e, arc_dmg)
+			bx = tx
+			by = ty
 
 
 func _move_player(input: InputFrame, dt: float) -> void:
@@ -547,8 +695,10 @@ func _detonate_impacts() -> void:
 		var px: float = projectiles.x[i]
 		var py: float = projectiles.y[i]
 		var radius: float = projectiles.impact_radius[i]
-		var is_crit: bool = randf() < stats.crit_chance
-		var dmg: float = projectiles.damage[i] * (stats.crit_mul if is_crit else 1.0)
+		var rolled: Dictionary = roll_player_damage(projectiles.damage[i])
+		var is_crit: bool = bool(rolled["is_crit"])
+		var dmg: float = float(rolled["damage"])
+		var allow_procs: bool = projectiles.team[i] == ProjectilePool.TEAM_PLAYER and (projectiles.flags[i] & ProjectilePool.FLAG_PROC) == 0
 		fx.emit(FxIds.CENSER_IMPACT, px, py, 0xFF4422 if is_crit else 0xFFAA55, radius)
 		var hit_any: bool = false
 		for e: int in enemies.cap:
@@ -557,6 +707,7 @@ func _detonate_impacts() -> void:
 			if not SimCollision.circles_overlap(px, py, radius, enemies.x[e], enemies.y[e], enemies.radius[e]):
 				continue
 			SimEnemies.apply_damage(self, e, dmg)
+			trigger_on_hit(e, projectiles.damage[i], dmg, allow_procs)
 			hit_any = true
 		if is_crit and hit_any and projectiles.team[i] == ProjectilePool.TEAM_PLAYER:
 			trigger_on_crit()
@@ -641,8 +792,11 @@ func _can_hit(proj: int, idx: int) -> bool:
 
 func _apply_player_hit(proj: int, enemy: int, tether_anchor: bool) -> void:
 	projectiles.mark_hit(proj, enemy)
-	var is_crit: bool = randf() < stats.crit_chance
-	var dmg: float = projectiles.damage[proj] * (stats.crit_mul if is_crit else 1.0)
+	var base_dmg: float = projectiles.damage[proj]
+	var rolled: Dictionary = roll_player_damage(base_dmg)
+	var is_crit: bool = bool(rolled["is_crit"])
+	var dmg: float = float(rolled["damage"])
+	var allow_procs: bool = (projectiles.flags[proj] & ProjectilePool.FLAG_PROC) == 0
 	var is_sec_spec: bool = (projectiles.flags[proj] & ProjectilePool.FLAG_SECONDARY_OR_SPECIAL) != 0
 	var elem: String = projectiles.element[proj]
 	if tether_anchor:
@@ -652,6 +806,7 @@ func _apply_player_hit(proj: int, enemy: int, tether_anchor: bool) -> void:
 		fx.emit(FxIds.TETHER_LATCH, enemies.x[enemy], enemies.y[enemy], 0xFF4422 if is_crit else 0xF79617, enemies.radius[enemy])
 		if dmg > 0.0:
 			SimEnemies.apply_damage(self, enemy, dmg)
+			trigger_on_hit(enemy, base_dmg, dmg, allow_procs)
 		if is_crit:
 			trigger_on_crit()
 		SimObstacles.hit_aoe(self, projectiles.x[proj], projectiles.y[proj], projectiles.radius[proj], dmg, is_sec_spec, elem)
@@ -659,6 +814,7 @@ func _apply_player_hit(proj: int, enemy: int, tether_anchor: bool) -> void:
 		return
 	fx.emit(FxIds.HIT, projectiles.x[proj], projectiles.y[proj], 0xFF4422 if is_crit else 0xFFF4C8)
 	SimEnemies.apply_damage(self, enemy, dmg)
+	trigger_on_hit(enemy, base_dmg, dmg, allow_procs)
 	if projectiles.skill_tag[proj] == "harpoon" or (projectiles.flags[proj] & ProjectilePool.FLAG_PULL_HARPOON) != 0:
 		if enemies.alive[enemy] != 0 and enemies.corpse_remain[enemy] <= 0.0 and enemies.role[enemy] != EnemyPool.ROLE_BOSS:
 			var dx: float = player.x - enemies.x[enemy]

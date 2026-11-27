@@ -16,9 +16,13 @@ func _init() -> void:
 	_run_suite(9, "Shaders & Generated Assets Integrity", _suite_09_shaders_and_assets)
 	_run_suite(10, "Anti-Idle Compliance", func() -> bool: return _suite_10_anti_idle(cat))
 	_run_suite(11, "SFX Range Fade & Culling", _suite_11_sfx_range_fade)
+	_run_suite(12, "ResonanceConduit Removal & 17 Pixel Art Assets", func() -> bool: return _suite_12_conduit_removal_and_assets(cat))
+	_run_suite(13, "Chain Lightning Variant A Telegraph & Dodging", func() -> bool: return _suite_13_chain_lightning_rework(cat))
+	_run_suite(14, "Sealed Monolith Event & Rift Warden", func() -> bool: return _suite_14_sealed_monolith(cat))
+	_run_suite(15, "12 New Augmentations, Procs & Anti-Idle", func() -> bool: return _suite_15_new_items_and_procs(cat))
 
 	if _failures.is_empty():
-		print("[SUMMARY] All 11 QA suites passed.")
+		print("[SUMMARY] All 15 QA suites passed.")
 		quit(0)
 	else:
 		print("[SUMMARY] %d failure(s):" % _failures.size())
@@ -148,7 +152,7 @@ func _suite_02_determinism(cat: Catalog) -> bool:
 	ok = _check(w1.run_seed == seed_val and w2.run_seed == seed_val, "Suite 2: fixed run_seed preserved") and ok
 	ok = _check(is_equal_approx(w1.teleporter_x, w2.teleporter_x) and is_equal_approx(w1.teleporter_y, w2.teleporter_y), "Suite 2: teleporter position deterministic") and ok
 
-	var obs_types: Array[StringName] = [&"pillar", &"hazard", &"volatile", &"vent", &"conduit", &"obelisk", &"geode"]
+	var obs_types: Array[StringName] = [&"prop", &"hazard", &"volatile", &"vent", &"obelisk", &"geode"]
 	for t: StringName in obs_types:
 		ok = _check(w1.obstacles.count_type(t) == w2.obstacles.count_type(t), "Suite 2: obstacle count match for %s" % String(t)) and ok
 
@@ -237,8 +241,14 @@ func _suite_04_props_and_alchemy(cat: Catalog) -> bool:
 	var dt: float = 1.0 / 60.0
 	var world: SimWorld = SimWorld.create(cat, "runner", [], [], 0x2222)
 	ok = _check(world.obstacles.count_type(&"vent") > 0, "Suite 4: stage placed vents") and ok
-	ok = _check(world.obstacles.count_type(&"conduit") > 0, "Suite 4: stage placed conduits") and ok
+	ok = _check(world.obstacles.count_type(&"conduit") == 0, "Suite 4: stage has no conduits") and ok
 	ok = _check(world.obstacles.count_type(&"obelisk") > 0, "Suite 4: stage placed obelisks") and ok
+	var has_furnace: bool = false
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] != 0 and world.obstacles.items[i].type == &"prop" and world.obstacles.items[i].sub_kind == "furnace":
+			has_furnace = true
+			break
+	ok = _check(has_furnace, "Suite 4: cinder-yard placed furnace props") and ok
 
 	# 1. Vent
 	world.obstacles.clear()
@@ -252,38 +262,7 @@ func _suite_04_props_and_alchemy(cat: Catalog) -> bool:
 		ok = _check(vent.state == &"erupting", "Suite 4: vent enters erupting state") and ok
 		ok = _check(world.player.hp < prev_hp and world.player.slow_remain > 0.0, "Suite 4: erupting vent damages and slows player") and ok
 
-	# 2. Conduit
-	world.obstacles.clear()
-	SimEnemies.clear(world)
-	world.projectiles.clear()
-	world.player.x = 0.0
-	world.player.y = 0.0
-	world.player.hp = world.player.max_hp
-	var conduit_idx: int = SimObstacles.spawn(world, &"conduit", 200.0, 0.0, "Resonance Conduit")
-	SimObstacles.rebuild_hash(world)
-	var chaser_def: Dictionary = cat.entity("ember-chaser")
-	var enemy_near: int = SimEnemies.spawn(world, chaser_def, 290.0, 0.0)
-	ok = _check(conduit_idx >= 0 and enemy_near >= 0, "Suite 4: spawned conduit + nearby enemy") and ok
-	if conduit_idx >= 0 and enemy_near >= 0:
-		var conduit: SimObstacle = world.obstacles.items[conduit_idx]
-		var hp0: float = world.enemies.hp[enemy_near]
-		# Primary shot (+0)
-		world.projectiles.spawn(182.0, 0.0, 1.0, 0.0, 600.0, 0.5, 5.0, 10.0, ProjectilePool.TEAM_PLAYER, ProjectilePool.FLAG_PRIMARY)
-		world.step([], dt)
-		ok = _check(conduit.charges == 0, "Suite 4: Primary shot leaves conduit charges == 0 (got %d)" % conduit.charges) and ok
-		# Enemy projectile (+1)
-		world.projectiles.spawn(182.0, 0.0, 1.0, 0.0, 600.0, 0.5, 6.0, 10.0, ProjectilePool.TEAM_ENEMY, 0)
-		world.step([], dt)
-		ok = _check(conduit.charges == 1, "Suite 4: Enemy shot adds +1 conduit charge (got %d)" % conduit.charges) and ok
-		# Secondary/Special (+2 -> discharges at 3)
-		world.projectiles.spawn(182.0, 0.0, 1.0, 0.0, 600.0, 0.5, 6.0, 10.0, ProjectilePool.TEAM_PLAYER, ProjectilePool.FLAG_SECONDARY_OR_SPECIAL)
-		world.step([], dt)
-		ok = _check(conduit.state == &"depleted", "Suite 4: Conduit state == depleted after 3 charges") and ok
-		ok = _check(conduit.charges == 0 and conduit.timer > 7.5 and conduit.timer <= 8.0, "Suite 4: Conduit recharge timer ~8.0s (got %.2f)" % conduit.timer) and ok
-		ok = _check(world.enemies.hp[enemy_near] < hp0, "Suite 4: Conduit discharge damages enemy in 140px") and ok
-		ok = _check(world.enemies.ai_state[enemy_near] == EnemyPool.AI_STATE_STUN and world.enemies.root_remain[enemy_near] > 0.25, "Suite 4: Conduit discharge stuns enemy in 140px") and ok
-
-	# 3. Obelisks
+	# 2. Obelisks
 	var w_ob: SimWorld = SimWorld.create(cat, "runner", [], [], 0x3333)
 	w_ob.obstacles.clear()
 	var rel_idx: int = SimObstacles.spawn(w_ob, &"obelisk", 0.0, 200.0, "Reliquary Obelisk", 0.0, "obelisk-reliquary")
@@ -682,14 +661,13 @@ func _suite_06_enemies_elites_bosses(cat: Catalog) -> bool:
 	SimEnemies.apply_damage(w_el, sh_idx, 5.0)
 	ok = _check(is_equal_approx(w_el.enemies.hp[sh_idx], sh_hp0) and is_equal_approx(w_el.enemies.shield_delay_remain[sh_idx], 5.0), "Suite 6: shielder absorbs hit and sets 5.0s regen delay") and ok
 
-	# 4. Chain lightning elite bounce to conduit / volatile
+	# 4. Chain lightning elite bounce to volatile
 	w_el.obstacles.clear()
 	SimEnemies.clear(w_el)
 	w_el.player.x = 0.0
 	w_el.player.y = 0.0
 	w_el.player.iframe_remain = 0.0
 	var cl_idx: int = SimEnemies.spawn(w_el, cat.entity("ember-spitter"), 140.0, 0.0, true, "chain_lightning")
-	var cl_conduit: int = SimObstacles.spawn(w_el, &"conduit", 80.0, 40.0, "Resonance Conduit")
 	var cl_vol: int = SimObstacles.spawn(w_el, &"volatile", 120.0, 40.0, "Brimstone Urn")
 	SimObstacles.rebuild_hash(w_el)
 	w_el.enemies.chain_cd[cl_idx] = 0.05
@@ -698,19 +676,18 @@ func _suite_06_enemies_elites_bosses(cat: Catalog) -> bool:
 		SimEnemiesStep.step(w_el, dt)
 		if w_el.enemies.chain_cd[cl_idx] < 0.0 and w_el.enemies.windup[cl_idx] > 0.0:
 			saw_windup = true
-	var c_obs: SimObstacle = w_el.obstacles.items[cl_conduit]
 	var v_obs: SimObstacle = w_el.obstacles.items[cl_vol]
 	ok = _check(saw_windup, "Suite 6: chain_lightning enters windup") and ok
-	ok = _check(c_obs.charges >= 1 or v_obs.state == &"primed", "Suite 6: chain_lightning bounces to conduit (+1) / volatile") and ok
+	ok = _check(v_obs.state == &"primed", "Suite 6: chain_lightning bounces to volatile") and ok
 
-	# 5. Slag-hound charger + pillar stun, Aether-hexer sigil, Cleaver volatile detonation
+	# 5. Slag-hound charger + prop stun, Aether-hexer sigil, Cleaver volatile detonation
 	var w_sp: SimWorld = SimWorld.create(cat, "runner", [], [], 0x6663)
 	w_sp.obstacles.clear()
 	SimEnemies.clear(w_sp)
 	w_sp.zones.clear()
 	w_sp.player.x = 0.0
 	w_sp.player.y = 0.0
-	SimObstacles.spawn(w_sp, &"pillar", 100.0, 0.0, "Obsidian Kiln")
+	SimObstacles.spawn(w_sp, &"prop", 100.0, 0.0, "Obsidian Furnace", 0.0, "furnace")
 	SimObstacles.rebuild_hash(w_sp)
 	var hound: int = SimEnemies.spawn(w_sp, cat.entity("slag-hound"), 210.0, 0.0)
 	w_sp.enemies.attack_cd[hound] = 0.0
@@ -1259,8 +1236,6 @@ func _suite_09_shaders_and_assets() -> bool:
 		"enemies/voltaic-regent.png": Vector2i(288, 48),
 		"enemies/voltaic-spire.png": Vector2i(24, 32),
 		"env/arena-rim-curved.png": Vector2i(64, 32),
-		"env/env-conduit-base.png": Vector2i(32, 48),
-		"env/env-conduit-mask.png": Vector2i(32, 48),
 		"env/env-vent-grate.png": Vector2i(32, 32),
 		"env/mercury-geode.png": Vector2i(96, 32),
 		"env/obelisk-blood.png": Vector2i(64, 96),
@@ -1409,4 +1384,255 @@ func _suite_11_sfx_range_fade() -> bool:
 	ok = _check(is_equal_approx(audio._distance_gain(FxIds.HURT, 900.0), 1.0), "Suite 11: HURT bypasses range fade") and ok
 	ok = _check(is_equal_approx(audio._distance_gain(FxIds.DASH, 900.0), 1.0), "Suite 11: DASH bypasses range fade") and ok
 	audio.free()
+	return ok
+
+
+func _suite_12_conduit_removal_and_assets(cat: Catalog) -> bool:
+	var ok: bool = true
+	ok = _check(not cat.obstacles.has("resonanceConduit"), "Suite 12: obstacles.json has no resonanceConduit") and ok
+	ok = _check(not cat.loop.has("conduitChargeBonus"), "Suite 12: loop.json has no conduitChargeBonus") and ok
+	var expected_pngs: Dictionary = {
+		"res://assets/sprites/generated/items/px-item-alchemists-loupe.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-fulminate-pinch.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-sanguine-lancet.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-serrated-stylus.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-homunculus-sting.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-leyden-coil.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-phosphor-gland.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-quicksilver-caltrops.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-ashen-bellows.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-lodestone-seal.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-unstable-retort.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/items/px-item-janus-scale.png": Vector2i(24, 24),
+		"res://assets/sprites/generated/env/rift-pillar.png": Vector2i(96, 48),
+		"res://assets/sprites/generated/env/rift-seal-anchor.png": Vector2i(32, 16),
+		"res://assets/sprites/generated/pickups/relic-pickup.png": Vector2i(48, 24),
+		"res://assets/sprites/generated/enemies/rift-guardian.png": Vector2i(240, 40),
+		"res://assets/sprites/generated/vfx/lightning-impact.png": Vector2i(128, 32),
+	}
+	for path_str: String in expected_pngs.keys():
+		var img: Image = Image.new()
+		var err: Error = img.load(path_str)
+		ok = _check(err == OK, "Suite 12: image loads " + path_str) and ok
+		if err == OK:
+			var exp_size: Vector2i = expected_pngs[path_str]
+			ok = _check(img.get_width() == exp_size.x and img.get_height() == exp_size.y, "Suite 12: exact dimensions for " + path_str) and ok
+			var has_alpha_zero: bool = false
+			var has_opaque: bool = false
+			for py: int in range(img.get_height()):
+				for px: int in range(img.get_width()):
+					var col: Color = img.get_pixel(px, py)
+					if col.a <= 0.01:
+						has_alpha_zero = true
+					elif col.a >= 0.99:
+						has_opaque = true
+			ok = _check(has_alpha_zero and has_opaque, "Suite 12: valid transparent + opaque RGBA pixels in " + path_str) and ok
+	return ok
+
+
+func _suite_13_chain_lightning_rework(cat: Catalog) -> bool:
+	var ok: bool = true
+	var cl_def: Dictionary = cat.loop.get("chainLightning", {})
+	ok = _check(is_equal_approx(float(cl_def.get("strikeRadius", 0.0)), 36.0), "Suite 13: strikeRadius == 36.0") and ok
+	ok = _check(is_equal_approx(float(cl_def.get("windupDuration", 0.0)), 0.85), "Suite 13: windupDuration == 0.85") and ok
+
+	# Dodge test: stay stationary during lock, then WASD move outside 36 px radius during 0.85s windup
+	var w_dodge: SimWorld = SimWorld.create(cat, "runner", [], [], 1301)
+	w_dodge.player.x = 0.0
+	w_dodge.player.y = 0.0
+	var hp_before: float = w_dodge.player.hp
+	var cl_idx: int = SimEnemies.spawn(w_dodge, cat.entity("ember-spitter"), 120.0, 0.0, true, "chain_lightning")
+	w_dodge.enemies.chain_cd[cl_idx] = 0.02
+	var zero_frame: InputFrame = InputFrame.empty()
+	for _i: int in range(3):
+		w_dodge.step([zero_frame], 1.0 / 60.0)
+	ok = _check(w_dodge.enemies.windup[cl_idx] > 0.0 and w_dodge.enemies.chain_cd[cl_idx] < 0.0, "Suite 13: chain_lightning enters windup state") and ok
+	var locked_x: float = w_dodge.enemies.aim_x[cl_idx]
+	var locked_y: float = w_dodge.enemies.aim_y[cl_idx]
+	# Move away right after lock while windup ticks down
+	var move_frame: InputFrame = InputFrame.empty()
+	move_frame.move_x = -1.0
+	for _i: int in range(60):
+		w_dodge.step([move_frame], 1.0 / 60.0)
+		if w_dodge.enemies.chain_cd[cl_idx] < 0.0 and w_dodge.enemies.windup[cl_idx] > 0.0:
+			ok = _check(is_equal_approx(w_dodge.enemies.aim_x[cl_idx], locked_x) and is_equal_approx(w_dodge.enemies.aim_y[cl_idx], locked_y), "Suite 13: locked target stays stationary during windup") and ok
+	ok = _check(not w_dodge.struck_by_lightning_elite, "Suite 13: dodging outside 36px leaves struck_by_lightning_elite false") and ok
+	ok = _check(is_equal_approx(w_dodge.player.hp, hp_before), "Suite 13: dodging avoids lightning damage") and ok
+
+	# Hit + bounce test: stand inside locked target and place nearby Volatile vessel within 150px
+	var w_hit: SimWorld = SimWorld.create(cat, "runner", [], [], 1302)
+	w_hit.obstacles.clear()
+	w_hit.player.x = 0.0
+	w_hit.player.y = 0.0
+	var hit_hp_before: float = w_hit.player.hp
+	var cl2: int = SimEnemies.spawn(w_hit, cat.entity("ember-spitter"), 120.0, 0.0, true, "chain_lightning")
+	w_hit.enemies.chain_cd[cl2] = 0.02
+	var vol_idx: int = SimObstacles.spawn(w_hit, &"volatile", 90.0, 0.0, "Brimstone Urn")
+	SimObstacles.rebuild_hash(w_hit)
+	for _i: int in range(65):
+		w_hit.step([zero_frame], 1.0 / 60.0)
+	ok = _check(w_hit.struck_by_lightning_elite, "Suite 13: standing in strike sets struck_by_lightning_elite") and ok
+	ok = _check(w_hit.player.hp < hit_hp_before, "Suite 13: standing in strike damages player") and ok
+	ok = _check(w_hit.obstacles.items[vol_idx].state != &"intact", "Suite 13: lightning bounces to Volatile vessel within 150px") and ok
+	return ok
+
+
+func _suite_14_sealed_monolith(cat: Catalog) -> bool:
+	var ok: bool = true
+	# Deterministic placement under same seed
+	var mono_a: SimWorld = SimWorld.create(cat, "runner", [], [], 4242)
+	var mono_b: SimWorld = SimWorld.create(cat, "runner", [], [], 4242)
+	var pillars_a: int = 0
+	for i: int in range(mono_a.obstacles.cap):
+		if mono_a.obstacles.alive[i] == 0:
+			continue
+		var o: SimObstacle = mono_a.obstacles.items[i]
+		if o.type == &"rift_pillar":
+			pillars_a += 1
+	var pillars_b: int = 0
+	for i: int in range(mono_b.obstacles.cap):
+		if mono_b.obstacles.alive[i] == 0:
+			continue
+		if mono_b.obstacles.items[i].type == &"rift_pillar":
+			pillars_b += 1
+	ok = _check(pillars_a == pillars_b, "Suite 14: deterministic monolith spawn count for same seed") and ok
+
+	# Direct lifecycle check
+	var w: SimWorld = SimWorld.create(cat, "runner", ["alchemists-loupe"], [], 9001)
+	w.obstacles.clear()
+	var anchor_pos: Array[Vector2] = [Vector2(240.0, 0.0), Vector2(-240.0, 0.0)]
+	var p_idx: int = SimObstacles.spawn_sealed_monolith_at(w, 0.0, -140.0, anchor_pos)
+	ok = _check(p_idx >= 0, "Suite 14: spawn_sealed_monolith_at returns valid pillar index") and ok
+	var pillar: SimObstacle = w.obstacles.items[p_idx]
+	ok = _check(pillar.state == &"sealed", "Suite 14: pillar starts sealed") and ok
+	var a_indices: Array[int] = []
+	for i: int in range(w.obstacles.cap):
+		if w.obstacles.alive[i] != 0 and w.obstacles.items[i].type == &"seal_anchor":
+			a_indices.append(i)
+	ok = _check(a_indices.size() == 2, "Suite 14: 2 seal anchors spawned") and ok
+
+	# Break first anchor -> pillar stays sealed
+	SimObstacles.damage_seal_anchor(w, a_indices[0], 9999.0)
+	ok = _check(w.obstacles.items[a_indices[0]].state == &"broken", "Suite 14: first anchor breaks") and ok
+	ok = _check(pillar.state == &"sealed", "Suite 14: pillar remains sealed until both anchors break") and ok
+
+	# Break second anchor -> pillar opens rift, queues 6 fodder + rift-guardian
+	SimObstacles.damage_seal_anchor(w, a_indices[1], 9999.0)
+	ok = _check(pillar.state == &"rift_open", "Suite 14: breaking both anchors opens rift") and ok
+	var zero_frame: InputFrame = InputFrame.empty()
+	for _i: int in range(180):
+		w.step([zero_frame], 1.0 / 60.0)
+	var mini_boss_count: int = 0
+	for ei: int in range(w.enemies.cap):
+		if w.enemies.alive[ei] != 0 and w.enemies.is_mini_boss[ei] == 1 and w.enemies.def_id[ei] == &"rift-guardian":
+			mini_boss_count += 1
+	ok = _check(mini_boss_count == 1, "Suite 14: rift-guardian mini-boss spawned") and ok
+	ok = _check(pillar.wave_ids.size() >= 7, "Suite 14: 6 fodder + 1 mini-boss registered in wave") and ok
+
+	# Defeat entire wave -> pillar clears and drops homunculus-sting RelicPickup
+	for ei: int in range(w.enemies.cap):
+		if w.enemies.alive[ei] != 0 and w.enemies.source_obstacle_id[ei] == pillar.id:
+			SimEnemies.kill(w, ei)
+	ok = _check(pillar.state == &"cleared", "Suite 14: pillar clears when wave defeated") and ok
+	ok = _check(w.relic_pickups.size() == 1 and w.relic_pickups[0].item_id == &"homunculus-sting", "Suite 14: homunculus-sting RelicPickup dropped") and ok
+
+	# Move player onto RelicPickup -> unlocks + grants item
+	w.player.x = w.relic_pickups[0].x
+	w.player.y = w.relic_pickups[0].y
+	w.step([zero_frame], 1.0 / 60.0)
+	ok = _check(w.unlocked_items.has("homunculus-sting"), "Suite 14: homunculus-sting added to unlocked_items") and ok
+	ok = _check(w.newly_unlocked_relics.has("homunculus-sting"), "Suite 14: homunculus-sting queued for unlock toast") and ok
+	ok = _check(SimStats.item_stacks(w.inventory, "homunculus-sting") == 1, "Suite 14: homunculus-sting granted to player") and ok
+	return ok
+
+
+func _suite_15_new_items_and_procs(cat: Catalog) -> bool:
+	var ok: bool = true
+	var new_ids: Array[String] = [
+		"alchemists-loupe", "fulminate-pinch", "sanguine-lancet", "serrated-stylus",
+		"homunculus-sting", "leyden-coil", "phosphor-gland", "quicksilver-caltrops",
+		"ashen-bellows", "lodestone-seal", "unstable-retort", "janus-scale",
+	]
+	var w: SimWorld = SimWorld.create(cat, "runner", new_ids, [], 1501)
+	for id: String in new_ids:
+		SimLevel.grant_specific_item(w, id)
+	ok = _check(w.stats.crit_chance >= 0.149, "Suite 15: alchemists-loupe grants +10% critChance") and ok
+	ok = _check(w.stats.crit_mul >= 3.649, "Suite 15: fulminate-pinch + janus-scale grant separated critDamage") and ok
+	ok = _check(is_equal_approx(w.stats.non_crit_damage_mul, 0.6), "Suite 15: janus-scale reduces non-crit damage by 40%") and ok
+	ok = _check(is_equal_approx(w.stats.heat_decay_mul, 1.25), "Suite 15: ashen-bellows boosts heat_decay_mul +25%") and ok
+	ok = _check(is_equal_approx(w.stats.circle_charge_rate, 1.20), "Suite 15: lodestone-seal boosts circle_charge_rate +20%") and ok
+
+	# Anti-idle check: 300 AFK frames with all 12 new items -> zero projectiles, zero zones, zero enemy damage
+	var e_afk: int = SimEnemies.spawn(w, cat.entity("ember-spitter"), 40.0, 0.0, false, "")
+	w.enemies.hp[e_afk] = 5000.0
+	var zero_frame: InputFrame = InputFrame.empty()
+	for _i: int in range(300):
+		w.step([zero_frame], 1.0 / 60.0)
+	ok = _check(is_equal_approx(w.enemies.hp[e_afk], 5000.0), "Suite 15: 300 AFK frames deal zero damage with all 12 items") and ok
+	var afk_projs: int = 0
+	for pi: int in range(w.projectiles.alive.size()):
+		if w.projectiles.alive[pi] != 0 and w.projectiles.team[pi] == ProjectilePool.TEAM_PLAYER:
+			afk_projs += 1
+	var afk_zones: int = 0
+	for zi: int in range(w.zones.cap):
+		if w.zones.alive[zi] != 0:
+			afk_zones += 1
+	ok = _check(afk_projs == 0, "Suite 15: 300 AFK frames spawn zero player projectiles") and ok
+	ok = _check(afk_zones == 0, "Suite 15: 300 AFK frames spawn zero zones") and ok
+
+	# Active utility & critical vent & on-hit / on-crit / on-kill procs
+	w.player.hp = 50.0
+	w.player.max_hp = 100.0
+	w.enemies.x[e_afk] = 60.0
+	w.enemies.y[e_afk] = 0.0
+	var e_chain: int = SimEnemies.spawn(w, cat.entity("ember-spitter"), 120.0, 0.0, false, "")
+	w.enemies.hp[e_chain] = 5000.0
+
+	# Quicksilver Caltrops on manual utility input
+	var util_frame: InputFrame = InputFrame.empty()
+	util_frame.aim_x = 1.0
+	util_frame.aim_y = 0.0
+	util_frame.pressed[InputFrame.SLOT_UTILITY] = true
+	w.step([util_frame], 1.0 / 60.0)
+	var caltrop_zones: int = 0
+	for zi: int in range(w.zones.cap):
+		if w.zones.alive[zi] != 0 and w.zones.kind[zi] == ZonePool.ZONE_CALTROP:
+			caltrop_zones += 1
+	ok = _check(caltrop_zones == 3, "Suite 15: quicksilver-caltrops spawns 3 caltrop zones on utility") and ok
+
+	# Deterministic forced crit + proc rolls
+	w.combat_rng.seed = 1
+	w.stats.crit_chance = 1.0
+	var hp_pre_crit: float = w.player.hp
+	w.trigger_on_crit()
+	ok = _check(is_equal_approx(w.player.hp, hp_pre_crit + 3.0), "Suite 15: sanguine-lancet heals +3 HP on crit") and ok
+	w.trigger_on_crit()
+	ok = _check(is_equal_approx(w.player.hp, hp_pre_crit + 3.0), "Suite 15: sanguine-lancet obeys 0.15s ICD") and ok
+
+	# Unstable Retort critical vent shards (triggered by SLOT_SECONDARY inside sweet spot 0.80..0.99)
+	w.player.heat = 0.90
+	w.player.skill_cd[InputFrame.SLOT_SECONDARY] = 0.0
+	var vent_frame: InputFrame = InputFrame.empty()
+	vent_frame.aim_x = 1.0
+	vent_frame.aim_y = 0.0
+	vent_frame.pressed[InputFrame.SLOT_SECONDARY] = true
+	var proj_before_vent: int = 0
+	for pi: int in range(w.projectiles.alive.size()):
+		if w.projectiles.alive[pi] != 0 and w.projectiles.team[pi] == ProjectilePool.TEAM_PLAYER:
+			proj_before_vent += 1
+	w.step([vent_frame], 1.0 / 60.0)
+	var proj_after_vent: int = 0
+	for pi: int in range(w.projectiles.alive.size()):
+		if w.projectiles.alive[pi] != 0 and w.projectiles.team[pi] == ProjectilePool.TEAM_PLAYER:
+			proj_after_vent += 1
+	ok = _check(proj_after_vent >= proj_before_vent + 5, "Suite 15: unstable-retort spawns 5 homing shards on Critical Vent") and ok
+
+	# Phosphor Gland on-kill explosion spawns blast zone (requires damage_dealt > 0.0)
+	w.damage_dealt = maxf(w.damage_dealt, 10.0)
+	SimEnemies.kill(w, e_afk)
+	var blast_found: bool = false
+	for zi: int in range(w.zones.cap):
+		if w.zones.alive[zi] != 0 and w.zones.kind[zi] == ZonePool.ZONE_PHOSPHOR_BLAST:
+			blast_found = true
+	ok = _check(blast_found, "Suite 15: phosphor-gland spawns blast zone on kill") and ok
 	return ok

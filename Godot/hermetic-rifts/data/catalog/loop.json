@@ -144,12 +144,14 @@
     "trailInterval": 0.55
   },
   "chainLightning": {
-    "interval": 2.6,
-    "range": 230.0,
-    "windup": 0.65,
-    "damageCoeff": 12.0,
+    "arcInterval": 2.8,
+    "windupDuration": 0.85,
+    "maxRange": 260.0,
+    "strikeRadius": 36.0,
+    "leadFactor": 0.15,
     "maxBounces": 2,
-    "bounceRange": 160.0
+    "bounceRange": 150.0,
+    "damageCoeff": 12.0
   },
   "difficulty": {
     "perSecond": 0.0022,

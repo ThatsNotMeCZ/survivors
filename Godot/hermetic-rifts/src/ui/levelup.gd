@@ -5,6 +5,7 @@ signal choice_picked(index: int)
 
 const CARD_SIZE: Vector2 = Vector2(273, 390)
 const CARD_TILT: Array[float] = [-4.5, 0.0, 4.5]
+const HOLD_DURATION: float = 2.0
 const RARITY_TEXT: Dictionary = {
 	"common": Color("d4b484"),
 	"uncommon": Color("88c0d0"),
@@ -15,16 +16,57 @@ const RARITY_TEXT: Dictionary = {
 var _banner: PanelContainer
 var _title: Label
 var _row: HBoxContainer
+var _hold_hint: Label
 var _meta_bar: HBoxContainer
 var _reroll_btn: Button
 var _cards: Array[Button] = []
+var _hold_tracks: Array[ColorRect] = []
+var _hold_bars: Array[ColorRect] = []
 var _built: bool = false
 var _offer_key: String = ""
 var _world: SimWorld
+var _holding_index: int = -1
+var _holding_source: StringName = &""
+var _hold_elapsed: float = 0.0
 
 
 func _ready() -> void:
 	_build()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		_cancel_hold()
+
+
+func _process(delta: float) -> void:
+	if not visible or _holding_index < 0 or _holding_index >= _cards.size():
+		return
+	var still_held: bool = false
+	if _holding_source == &"mouse":
+		still_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	elif _holding_source == &"confirm":
+		still_held = Input.is_action_pressed("confirm")
+	if not still_held:
+		_cancel_hold()
+		return
+	_hold_elapsed += delta
+	var ratio: float = clampf(_hold_elapsed / HOLD_DURATION, 0.0, 1.0)
+	_update_hold_visual(_holding_index, ratio)
+	if _hold_elapsed >= HOLD_DURATION:
+		var picked: int = _holding_index
+		_cancel_hold()
+		choice_picked.emit(picked)
+
+
+func begin_confirm_hold() -> void:
+	if not visible or _cards.is_empty():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var idx: int = _cards.find(focused as Button)
+	if idx < 0:
+		idx = 0
+	_begin_hold(idx, &"confirm")
 
 
 static func compute_offer_key(world: SimWorld) -> String:
@@ -106,6 +148,13 @@ func _build() -> void:
 	_row.add_theme_constant_override("separation", 28)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_row)
+	_hold_hint = Label.new()
+	_hold_hint.name = "HoldHint"
+	_hold_hint.text = tr("ui.levelup.hold_hint")
+	_hold_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hold_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiAtlas.apply_label(_hold_hint, UiAtlas.TYPE_META, UiAtlas.ASH, 14, true)
+	col.add_child(_hold_hint)
 	_meta_bar = HBoxContainer.new()
 	_meta_bar.name = "MetaActionBar"
 	_meta_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -122,10 +171,13 @@ func _build() -> void:
 
 
 func _rebuild_cards(world: SimWorld) -> void:
+	_cancel_hold()
 	for child: Node in _row.get_children():
 		_row.remove_child(child)
 		child.queue_free()
 	_cards.clear()
+	_hold_tracks.clear()
+	_hold_bars.clear()
 	for i: int in world.offer.size():
 		var item: Dictionary = world.offer[i]
 		var id: String = String(item.get("id", ""))
@@ -270,12 +322,40 @@ func _make_card(item: Dictionary, index: int, is_locked: bool = false) -> Button
 	lore.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UiAtlas.apply_label(lore, UiAtlas.TYPE_MICRO, UiAtlas.ASH, 13)
 	desc.add_child(lore)
-	btn.pressed.connect(func() -> void: choice_picked.emit(index))
+	var hold_track := ColorRect.new()
+	hold_track.name = "HoldTrack"
+	hold_track.color = Color(0.05, 0.04, 0.07, 0.88)
+	hold_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold_track.anchor_left = 0.0
+	hold_track.anchor_right = 1.0
+	hold_track.anchor_top = 1.0
+	hold_track.anchor_bottom = 1.0
+	hold_track.offset_left = 18.0
+	hold_track.offset_right = -18.0
+	hold_track.offset_top = -14.0
+	hold_track.offset_bottom = -6.0
+	hold_track.visible = false
+	btn.add_child(hold_track)
+	var hold_fill := ColorRect.new()
+	hold_fill.name = "HoldFill"
+	hold_fill.color = UiAtlas.GOLD_MOLTEN
+	hold_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold_fill.anchor_left = 0.0
+	hold_fill.anchor_right = 0.0
+	hold_fill.anchor_top = 0.0
+	hold_fill.anchor_bottom = 1.0
+	hold_track.add_child(hold_fill)
+	_hold_tracks.append(hold_track)
+	_hold_bars.append(hold_fill)
+	btn.button_down.connect(func() -> void: _begin_hold(index, &"mouse"))
+	btn.button_up.connect(func() -> void: _cancel_hold())
 	btn.mouse_entered.connect(func() -> void:
 		btn.offset_transform_rotation = 0.0
 		btn.offset_transform_scale = Vector2(1.03, 1.03)
 	)
 	btn.mouse_exited.connect(func() -> void:
+		if _holding_index == index and _holding_source == &"mouse":
+			_cancel_hold()
 		btn.offset_transform_rotation = deg_to_rad(tilt)
 		btn.offset_transform_scale = Vector2.ONE
 	)
@@ -364,3 +444,48 @@ func _play_ui(kind: String) -> void:
 	var bus: Node = get_node_or_null("/root/GameAudio")
 	if bus != null:
 		bus.play_ui(kind)
+
+
+func _begin_hold(index: int, source: StringName) -> void:
+	if index < 0 or index >= _cards.size():
+		return
+	if _holding_index == index and _holding_source == source:
+		return
+	_cancel_hold()
+	_holding_index = index
+	_holding_source = source
+	_hold_elapsed = 0.0
+	_update_hold_visual(index, 0.0)
+
+
+func _cancel_hold() -> void:
+	var prev: int = _holding_index
+	_holding_index = -1
+	_holding_source = &""
+	_hold_elapsed = 0.0
+	if prev >= 0 and prev < _hold_tracks.size():
+		_hold_tracks[prev].visible = false
+	if prev >= 0 and prev < _hold_bars.size():
+		_hold_bars[prev].anchor_right = 0.0
+	if prev >= 0 and prev < _cards.size():
+		var card: Button = _cards[prev]
+		var tilt: float = CARD_TILT[prev] if prev < CARD_TILT.size() else 0.0
+		if card.is_hovered():
+			card.offset_transform_rotation = 0.0
+			card.offset_transform_scale = Vector2(1.03, 1.03)
+		else:
+			card.offset_transform_rotation = deg_to_rad(tilt)
+			card.offset_transform_scale = Vector2.ONE
+
+
+func _update_hold_visual(index: int, ratio: float) -> void:
+	if index < 0 or index >= _cards.size():
+		return
+	if index < _hold_tracks.size():
+		_hold_tracks[index].visible = true
+	if index < _hold_bars.size():
+		_hold_bars[index].anchor_right = clampf(ratio, 0.0, 1.0)
+	var card: Button = _cards[index]
+	card.offset_transform_rotation = 0.0
+	var s: float = 1.03 + 0.03 * clampf(ratio, 0.0, 1.0)
+	card.offset_transform_scale = Vector2(s, s)

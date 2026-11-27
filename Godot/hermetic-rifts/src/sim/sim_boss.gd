@@ -617,7 +617,7 @@ static func _clamp_beam(world: SimWorld, x0: float, y0: float, x1: float, y1: fl
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
-		if obs.type != &"pillar":
+		if not SimObstacles.blocks_los(world, obs):
 			continue
 		var ox: float = obs.x - x0
 		var oy: float = obs.y - y0

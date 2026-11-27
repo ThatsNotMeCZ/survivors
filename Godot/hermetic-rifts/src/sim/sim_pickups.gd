@@ -57,6 +57,33 @@ static func step_lores(world: SimWorld, dt: float) -> void:
 			world.lores.y[i] += dy * step_v
 
 
+static func step_relics(world: SimWorld, _dt: float) -> void:
+	if world.relic_pickups.is_empty() or world.player.hp <= 0.0:
+		return
+	var write_idx: int = 0
+	for i: int in world.relic_pickups.size():
+		var pickup: Dictionary = world.relic_pickups[i]
+		var px: float = float(pickup.get("x", 0.0))
+		var py: float = float(pickup.get("y", 0.0))
+		var pr: float = float(pickup.get("radius", 20.0))
+		var dx: float = world.player.x - px
+		var dy: float = world.player.y - py
+		if dx * dx + dy * dy <= (world.player.radius + pr) * (world.player.radius + pr):
+			var item_id: String = String(pickup.get("item_id", "homunculus-sting"))
+			world.sealed_monolith_pickups_run += 1
+			if item_id != "":
+				if not world.unlocked_items.has(item_id):
+					world.unlocked_items[item_id] = true
+					if not world.newly_unlocked_relics.has(item_id):
+						world.newly_unlocked_relics.append(item_id)
+				SimLevel.grant_specific_item(world, item_id)
+			world.fx.emit(FxIds.RELIC_UNLOCKED, px, py, 0xF5D76E, 40.0)
+			continue
+		world.relic_pickups[write_idx] = pickup
+		write_idx += 1
+	world.relic_pickups.resize(write_idx)
+
+
 static func spawn_enemy_drops(
 	world: SimWorld,
 	px: float,

@@ -49,16 +49,17 @@ static func spawn(
 	if world.boss_defeated or def.is_empty():
 		return -1
 	var role: int = EnemyPool.ROLE_FODDER
+	var mini_boss: bool = String(def.get("role", "")) == "mini_boss"
 	if String(def.get("role", "")) == "boss":
 		role = EnemyPool.ROLE_BOSS
-	elif is_elite:
+	elif is_elite or mini_boss:
 		role = EnemyPool.ROLE_ELITE
 	var dir: Dictionary = DictUtil.d(world.catalog.loop, "director")
 	var max_fodder: int = int(dir.get("maxFodderCap", world.catalog.loop.get("maxFodder", 42)))
 	var max_elites: int = int(dir.get("maxElitesCap", world.catalog.loop.get("maxElites", 12)))
-	if role == EnemyPool.ROLE_FODDER and world.counts_fodder >= max_fodder:
+	if role == EnemyPool.ROLE_FODDER and world.counts_fodder >= max_fodder and not world.boss_spawned:
 		return -1
-	if role == EnemyPool.ROLE_ELITE and world.counts_elite >= max_elites:
+	if role == EnemyPool.ROLE_ELITE and not mini_boss and world.counts_elite >= max_elites:
 		return -1
 	if role == EnemyPool.ROLE_BOSS and world.counts_boss >= 1:
 		return -1
@@ -69,11 +70,12 @@ static func spawn(
 		var coeff: float = SimLoop.difficulty_coeff(world)
 		var speed_mul: float = 1.0 + float(DictUtil.d(world.catalog.loop, "difficulty").get("speedPerCoeff", 0.0)) * (coeff - 1.0)
 		var elite_cfg: Dictionary = DictUtil.d(world.catalog.loop, "elite")
-		var hp_mul: float = float(elite_cfg.get("hpMul", 1.0)) if role == EnemyPool.ROLE_ELITE else 1.0
-		var dmg_mul: float = float(elite_cfg.get("damageMul", 1.0)) if role == EnemyPool.ROLE_ELITE else 1.0
-		var xp_mul: float = float(elite_cfg.get("xpMul", 1.0)) if role == EnemyPool.ROLE_ELITE else 1.0
-		var cred_mul: float = float(elite_cfg.get("creditsMul", 1.0)) if role == EnemyPool.ROLE_ELITE else 1.0
-		var rad_mul: float = float(elite_cfg.get("radiusMul", 1.0)) if role == EnemyPool.ROLE_ELITE else 1.0
+		var apply_elite_mul: bool = role == EnemyPool.ROLE_ELITE and not mini_boss
+		var hp_mul: float = float(elite_cfg.get("hpMul", 1.0)) if apply_elite_mul else 1.0
+		var dmg_mul: float = float(elite_cfg.get("damageMul", 1.0)) if apply_elite_mul else 1.0
+		var xp_mul: float = float(elite_cfg.get("xpMul", 1.0)) if apply_elite_mul else 1.0
+		var cred_mul: float = float(elite_cfg.get("creditsMul", 1.0)) if apply_elite_mul else 1.0
+		var rad_mul: float = float(elite_cfg.get("radiusMul", 1.0)) if apply_elite_mul else 1.0
 		var stats: Dictionary = DictUtil.d(def, "stats")
 		var hp: float = float(stats.get("maxHp", 1.0)) * coeff * hp_mul
 		var rad: float = float(stats.get("radius", 12.0)) * rad_mul
@@ -99,6 +101,8 @@ static func spawn(
 		var ai_type: String = String(ai.get("type", "chase"))
 		if ai_type == "chase" or ai_type == "boss" or ai_type == "spire":
 			enemies.attack_cd[i] = 0.0
+		elif ai_type == "rift_warden":
+			enemies.attack_cd[i] = 0.45
 		else:
 			enemies.attack_cd[i] = float(ai.get("cooldown", 1.0)) * world.randf()
 		enemies.windup[i] = 0.0
@@ -115,8 +119,11 @@ static func spawn(
 		enemies.trail_cd[i] = 0.25
 		enemies.burn_remain[i] = 0.0
 		enemies.burn_dps[i] = 0.0
+		enemies.bleed_remain[i] = 0.0
+		enemies.bleed_dps[i] = 0.0
+		enemies.is_mini_boss[i] = 1 if mini_boss else 0
 		enemies.is_specialist[i] = 1 if is_specialist_def(def) else 0
-		if role == EnemyPool.ROLE_ELITE:
+		if role == EnemyPool.ROLE_ELITE and not mini_boss:
 			var chosen: String = elite_affix
 			if chosen == "":
 				var affixes: Array = DictUtil.a(world.catalog.loop, "eliteAffixes")
@@ -284,6 +291,8 @@ static func kill(world: SimWorld, index: int) -> void:
 	if enemies.alive[index] == 0:
 		return
 	var role: int = enemies.role[index]
+	var mini_boss: bool = enemies.is_mini_boss[index] != 0
+	var affix_id: String = enemies.affix[index]
 	var def_id: String = enemies.def_id[index]
 	var px: float = enemies.x[index]
 	var py: float = enemies.y[index]
@@ -294,12 +303,20 @@ static func kill(world: SimWorld, index: int) -> void:
 	var heal: float = SimStats.on_kill_heal(world.inventory, world.catalog)
 	if heal > 0.0:
 		world.heal_player(heal)
+	var gland_stacks: int = SimStats.item_stacks(world.inventory, "phosphor-gland")
+	if gland_stacks > 0 and world.damage_dealt > 0.0:
+		var blast_r: float = (55.0 + 10.0 * float(gland_stacks - 1)) * world.stats.aoe_radius_mul
+		var blast_dmg: float = 18.0 * world.stats.damage_mul * (1.20 + 0.80 * float(gland_stacks - 1))
+		world.zones.spawn_phosphor_blast(px, py, blast_r, 0.20, blast_dmg)
 	world.fx.emit(FxIds.DEATH, px, py, 0xFFD35A)
 	enemies.alive[index] = 0
 	enemies.source_obstacle_id[index] = -1
 	enemies.affix[index] = ""
+	enemies.is_mini_boss[index] = 0
 	enemies.burn_remain[index] = 0.0
 	enemies.burn_dps[index] = 0.0
+	enemies.bleed_remain[index] = 0.0
+	enemies.bleed_dps[index] = 0.0
 	enemies.vel_x[index] = 0.0
 	enemies.vel_y[index] = 0.0
 	enemies.ai_state[index] = EnemyPool.AI_STATE_DEFAULT
@@ -313,6 +330,8 @@ static func kill(world: SimWorld, index: int) -> void:
 	elif role == EnemyPool.ROLE_ELITE:
 		world.counts_elite -= 1
 		world.kills_elite += 1
+		if affix_id == "chain_lightning" and not world.struck_by_lightning_elite:
+			world.flawless_lightning_elites_run += 1
 	elif role == EnemyPool.ROLE_BOSS:
 		world.counts_boss -= 1
 		world.kills_boss += 1
@@ -322,6 +341,13 @@ static func kill(world: SimWorld, index: int) -> void:
 		world.portal_y = py
 		if float(world.player.hp) / maxf(1.0, world.player.max_hp) < 0.10:
 			world.low_hp_boss_kills_run += 1
+		if world.player.boss_duel_backfires >= 3:
+			world.boss_kill_with_3_backfires = true
+		for inst: ItemInstance in world.inventory:
+			if world.catalog != null and world.catalog.has_item(inst.id):
+				if String(world.catalog.item(inst.id).get("rarity", "")) == "lunar":
+					world.boss_kill_with_lunar = true
+					break
 	if src_obs > 0:
 		SimObstacles.on_enemy_killed(world, src_obs)
 	SimPickups.spawn_enemy_drops(
@@ -333,6 +359,8 @@ static func kill(world: SimWorld, index: int) -> void:
 		role == EnemyPool.ROLE_BOSS,
 		spec,
 	)
+	if mini_boss:
+		SimPickups.spawn_essence_drops(world, px, py, 1, 2, 4)
 	if def_id != "" and not world.collected_lores.has(def_id) and not world.lores.has_active(def_id):
 		var role_key: String = "boss" if role == EnemyPool.ROLE_BOSS else ("elite" if role == EnemyPool.ROLE_ELITE else "fodder")
 		var chance: float = float(DictUtil.d(world.catalog.loop, "loreDropChance").get(role_key, 0.0))
@@ -421,7 +449,7 @@ static func pillar_blocks_shot(world: SimWorld, x0: float, y0: float, x1: float,
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
-		if obs.type != &"pillar":
+		if not SimObstacles.blocks_los(world, obs):
 			continue
 		if _segment_hits_circle(x0, y0, x1, y1, obs.x, obs.y, obs.radius + EnemyPool.PILLAR_COVER_EXTRA_RADIUS):
 			return true

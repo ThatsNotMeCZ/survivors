@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pv02v6ijccfa"
-path="res://.godot/imported/env-conduit-base.png-de6c32e914d0beeef2215ff845ad79e2.ctex"
+uid="uid://c6wyuclv65lr"
+path="res://.godot/imported/px-item-quicksilver-caltrops.png-3c6c85b9e10c13eab6cc44063e19f4f8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/generated/env/env-conduit-base.png"
-dest_files=["res://.godot/imported/env-conduit-base.png-de6c32e914d0beeef2215ff845ad79e2.ctex"]
+source_file="res://assets/sprites/generated/items/px-item-quicksilver-caltrops.png"
+dest_files=["res://.godot/imported/px-item-quicksilver-caltrops.png-3c6c85b9e10c13eab6cc44063e19f4f8.ctex"]
 
 [params]
 
