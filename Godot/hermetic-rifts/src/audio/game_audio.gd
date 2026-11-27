@@ -6,9 +6,12 @@ const SFX_FULL_RANGE: float = 160.0
 const SFX_MAX_RANGE: float = 520.0
 const RATE: Dictionary = {
 	"hit": 8,
+	"crit-hit": 8,
 	"death": 6,
 	"gem": 10,
 	"muzzle": 12,
+	"aether-shot": 12,
+	"enemy-spit": 8,
 }
 
 var _master: float = 0.7
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_ui_player = AudioStreamPlayer.new()
 	_ui_player.bus = "UI"
 	add_child(_ui_player)
+	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: play_ui("hover"))
 	_apply()
 
 
@@ -91,19 +95,18 @@ func play_fx(kind: int, tint: int = 0, distance: float = 0.0) -> void:
 	if voice == null:
 		return
 	voice.volume_db = linear_to_db(gain)
-	var base_pitch: float = 1.0
-	if kind == FxIds.LIGHTNING_WINDUP:
-		base_pitch = 1.65
-	elif kind == FxIds.LIGHTNING_STRIKE:
-		base_pitch = 1.35
-	voice.pitch_scale = base_pitch * randf_range(0.94, 1.06)
+	voice.pitch_scale = randf_range(0.94, 1.06)
 	voice.stream = stream
 	voice.play()
 
 
 func _distance_gain(kind: int, distance: float) -> float:
-	if kind == FxIds.BOSS_EMERGE or kind == FxIds.HURT or kind == FxIds.DASH:
-		return 1.0
+	match kind:
+		FxIds.BOSS_EMERGE, FxIds.HURT, FxIds.DASH, FxIds.FURNACE_RUSH, FxIds.ASH_STEP, FxIds.AETHER_BLINK, \
+		FxIds.IRON_BULWARK, FxIds.CENSURE_BELL, FxIds.SOLAR_BEAM, FxIds.OVERHEAT_BACKFIRE, FxIds.CRITICAL_VENT, \
+		FxIds.RITUAL_TIER_1, FxIds.RITUAL_TIER_2, FxIds.RITUAL_RUPTURE, FxIds.TELEPORTER_ACTIVATE, \
+		FxIds.MONOLITH_RIFT_OPENED, FxIds.RELIC_UNLOCKED:
+			return 1.0
 	if distance <= SFX_FULL_RANGE:
 		return 1.0
 	if distance >= SFX_MAX_RANGE:
@@ -113,6 +116,8 @@ func _distance_gain(kind: int, distance: float) -> float:
 
 
 func play_ui(kind: String) -> void:
+	if kind == "hover" and _ui_player.playing:
+		return
 	var path: String = "res://assets/audio/sfx/ui/%s.ogg" % kind
 	if not ResourceLoader.exists(path):
 		path = "res://assets/audio/sfx/ui/click.ogg"
@@ -123,24 +128,90 @@ func play_ui(kind: String) -> void:
 
 func _sfx_id(kind: int, tint: int) -> String:
 	match kind:
+		FxIds.HIT:
+			return "crit-hit" if tint == 0xFF4422 else "hit"
 		FxIds.DEATH:
 			return "break" if tint == 0xFF8844 else "death"
 		FxIds.MUZZLE:
 			return "muzzle"
 		FxIds.DASH:
 			return "dash"
-		FxIds.STRIKE, FxIds.BOSS_EMERGE, FxIds.MONOLITH_RIFT_OPENED:
+		FxIds.STRIKE:
 			return "strike"
-		FxIds.LIGHTNING_WINDUP:
-			return "muzzle"
-		FxIds.LIGHTNING_STRIKE:
-			return "break"
 		FxIds.HURT:
 			return "hurt"
-		FxIds.GEM, FxIds.ESSENCE_PICKUP, FxIds.RELIC_UNLOCKED:
+		FxIds.GEM:
 			return "gem"
+		FxIds.CENSER_IMPACT:
+			return "censer-impact"
+		FxIds.CRUCIBLE_IMPACT:
+			return "crucible-impact"
+		FxIds.TETHER_LATCH:
+			return "tether-latch"
+		FxIds.RITUAL_TIER_1:
+			return "ritual-tier-1"
+		FxIds.RITUAL_TIER_2:
+			return "ritual-tier-2"
+		FxIds.RITUAL_RUPTURE:
+			return "ritual-rupture"
+		FxIds.OVERHEAT_BACKFIRE:
+			return "overheat-backfire"
+		FxIds.CRITICAL_VENT:
+			return "critical-vent"
+		FxIds.VENT_ERUPT:
+			return "vent-erupt"
+		FxIds.ALCHEMY_FLASH:
+			return "alchemy-flash"
+		FxIds.ALCHEMY_FROST:
+			return "alchemy-frost"
+		FxIds.GEODE_CRACK:
+			return "geode-crack"
+		FxIds.PARRY_REFLECT:
+			return "parry-reflect"
+		FxIds.ESSENCE_PICKUP:
+			return "essence-pickup"
+		FxIds.BOSS_EMERGE:
+			return "boss-emerge"
+		FxIds.GEYSER_BURST:
+			return "geyser-burst"
+		FxIds.LIGHTNING_WINDUP:
+			return "lightning-windup"
+		FxIds.LIGHTNING_STRIKE:
+			return "lightning-strike"
+		FxIds.MONOLITH_RIFT_OPENED:
+			return "monolith-rift"
+		FxIds.RELIC_UNLOCKED:
+			return "relic-unlocked"
 		FxIds.PHOSPHOR_BLAST:
-			return "death"
+			return "phosphor-blast"
+		FxIds.CENSURE_BELL:
+			return "censure-bell"
+		FxIds.SOLAR_BEAM:
+			return "solar-beam"
+		FxIds.ASTRAL_COLLAPSE:
+			return "astral-collapse"
+		FxIds.AETHER_SHOT:
+			return "aether-shot"
+		FxIds.PRISM_REFRACT:
+			return "prism-refract"
+		FxIds.FLAIL_SWING:
+			return "flail-swing"
+		FxIds.BRIMSTONE_HISS:
+			return "brimstone-hiss"
+		FxIds.IRON_BULWARK:
+			return "iron-bulwark"
+		FxIds.FURNACE_RUSH:
+			return "furnace-rush"
+		FxIds.ASH_STEP:
+			return "ash-step"
+		FxIds.AETHER_BLINK:
+			return "aether-blink"
+		FxIds.SNIPER_TELEGRAPH:
+			return "sniper-telegraph"
+		FxIds.ENEMY_SPIT:
+			return "enemy-spit"
+		FxIds.TELEPORTER_ACTIVATE:
+			return "teleporter-activate"
 		_:
 			return "hit"
 

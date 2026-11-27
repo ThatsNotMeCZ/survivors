@@ -399,7 +399,7 @@ func _on_upgrade_pressed(upgrade_id: String, current_lvl: int, cost: int) -> voi
 		_play_ui("error")
 		return
 	_bound_rec.set_upgrade_level(upgrade_id, current_lvl + 1)
-	_play_ui("confirm")
+	_play_ui("crucible-upgrade")
 	refresh(_bound_rec, _bound_cat)
 	changed.emit()
 

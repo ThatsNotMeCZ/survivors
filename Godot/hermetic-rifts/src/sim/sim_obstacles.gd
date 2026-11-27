@@ -551,6 +551,8 @@ static func _step_obelisk(world: SimWorld, index: int, obs: SimObstacle, dt: flo
 		var dy: float = world.player.y - obs.y
 		var in_range: bool = dx * dx + dy * dy <= interact_r * interact_r
 		if not blocked and in_range and world.interact_held:
+			if obs.state == &"idle":
+				world.fx.emit(FxIds.TELEPORTER_ACTIVATE, obs.x, obs.y, 0x77FFFF, obs.radius * 2.0)
 			obs.state = &"channeling"
 			obs.progress = minf(channel_dur, obs.progress + dt * world.stats.circle_charge_rate)
 			if obs.progress >= channel_dur:

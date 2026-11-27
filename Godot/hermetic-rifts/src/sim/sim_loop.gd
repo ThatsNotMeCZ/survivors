@@ -212,6 +212,7 @@ static func activate_teleporter(world: SimWorld) -> bool:
 	world.teleporter_discovered = true
 	world.teleporter_flawless_hold = true
 	world.ritual_tier = 0
+	world.fx.emit(FxIds.TELEPORTER_ACTIVATE, world.teleporter_x, world.teleporter_y, 0xE5C878, world.teleporter_radius)
 	return true
 
 

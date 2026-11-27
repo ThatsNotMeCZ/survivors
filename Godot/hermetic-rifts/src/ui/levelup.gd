@@ -5,7 +5,7 @@ signal choice_picked(index: int)
 
 const CARD_SIZE: Vector2 = Vector2(273, 390)
 const CARD_TILT: Array[float] = [-4.5, 0.0, 4.5]
-const HOLD_DURATION: float = 2.0
+const HOLD_DURATION: float = 1.0
 const RARITY_TEXT: Dictionary = {
 	"common": Color("d4b484"),
 	"uncommon": Color("88c0d0"),
@@ -101,7 +101,7 @@ func reroll(world: SimWorld = null) -> bool:
 	if not SimLevel.reroll_choices(target):
 		_play_ui("error")
 		return false
-	_play_ui("click")
+	_play_ui("reroll")
 	refresh(target)
 	return true
 
@@ -233,6 +233,7 @@ func _make_card(item: Dictionary, index: int, is_locked: bool = false) -> Button
 	var tilt: float = CARD_TILT[index] if index < CARD_TILT.size() else 0.0
 	btn.offset_transform_rotation = deg_to_rad(tilt)
 	btn.flat = true
+	btn.mouse_entered.connect(func() -> void: _play_ui("hover"))
 	var empty := StyleBoxEmpty.new()
 	btn.add_theme_stylebox_override("normal", empty)
 	btn.add_theme_stylebox_override("hover", empty)
@@ -390,7 +391,7 @@ func _on_lock_pressed(index: int) -> void:
 	if not SimLevel.toggle_lock_choice(_world, index):
 		_play_ui("error")
 		return
-	_play_ui("click")
+	_play_ui("lock")
 	refresh(_world)
 
 
@@ -400,7 +401,7 @@ func _on_banish_pressed(index: int) -> void:
 	if not SimLevel.banish_choice(_world, index):
 		_play_ui("error")
 		return
-	_play_ui("click")
+	_play_ui("banish")
 	refresh(_world)
 
 

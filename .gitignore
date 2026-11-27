@@ -19,3 +19,5 @@ tools/godot-mcp-pro/server/
 tools/godot-mcp-bridge/node_modules/
 tools/pixelorama-mcp/mcp-server/node_modules/
 tools/pixelorama-mcp/mcp-server/dist/
+
+export/

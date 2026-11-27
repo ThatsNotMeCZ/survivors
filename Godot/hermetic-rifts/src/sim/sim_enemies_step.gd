@@ -676,6 +676,7 @@ static func _step_sniper(
 		enemies.aim_x[i] = enemies.x[i] + dir_x * 980.0
 		enemies.aim_y[i] = enemies.y[i] + dir_y * 980.0
 		enemies.anim_name[i] = String(ai.get("anim", "attack"))
+		world.fx.emit(FxIds.SNIPER_TELEGRAPH, enemies.x[i], enemies.y[i], 0x9B6BFF)
 
 
 static func _fire_sniper(world: SimWorld, i: int, ai: Dictionary) -> void:
@@ -728,7 +729,7 @@ static func _fire_bolt(world: SimWorld, i: int, ai: Dictionary) -> void:
 		false,
 		p_elem,
 	)
-	world.fx.emit(FxIds.MUZZLE, px, py, 0xFF7A3A)
+	world.fx.emit(FxIds.ENEMY_SPIT, px, py, 0xFF7A3A)
 
 
 static func _deflect(

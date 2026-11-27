@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dh0pqj47hp535"]
 
-[ext_resource type="Theme" uid="uid://dc4hy7xwyjulq" path="res://assets/ui/menu_theme.tres" id="1_hpmw6"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="1_hpmw6"]
 [ext_resource type="Script" uid="uid://bjlukeuags4sb" path="res://src/ui/desk.gd" id="2_ilrk8"]
 [ext_resource type="StyleBox" path="res://assets/ui/styleboxes/parchment-panel.tres" id="3_if3sl"]
 [ext_resource type="StyleBox" path="res://assets/ui/styleboxes/btn-plaque_idle.tres" id="4_x00nc"]

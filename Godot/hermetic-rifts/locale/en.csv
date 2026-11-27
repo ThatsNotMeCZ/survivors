@@ -51,7 +51,7 @@ ui.pause.row.bosses,Bosses Slain:
 ui.pause.row.damage,Damage Dealt:
 ui.pause.row.items,Total Augmentations:
 ui.levelup.hint,Choose a tablet
-ui.levelup.hold_hint,Hold click (2s) to select
+ui.levelup.hold_hint,Hold click (1s) to select
 ui.levelup.title,SELECT AUGMENTATION
 ui.levelup.rarity.common,Common
 ui.levelup.rarity.uncommon,Uncommon

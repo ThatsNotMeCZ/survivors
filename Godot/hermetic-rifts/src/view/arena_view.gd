@@ -2307,7 +2307,7 @@ func _consume_fx(app: Node) -> void:
 		match kind:
 			FxIds.HURT:
 				_hurt_flash = 1.0
-			FxIds.DASH:
+			FxIds.DASH, FxIds.FURNACE_RUSH, FxIds.ASH_STEP, FxIds.AETHER_BLINK:
 				_spawn_dash_ghost(world, true)
 			FxIds.CENSER_IMPACT:
 				_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.34, tint == 0xFF4422)
@@ -2339,7 +2339,7 @@ func _consume_fx(app: Node) -> void:
 				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 48.0), 0.36, false)
 			FxIds.PARRY_REFLECT:
 				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 32.0), 0.28, false)
-			FxIds.STRIKE:
+			FxIds.STRIKE, FxIds.CENSURE_BELL, FxIds.FLAIL_SWING:
 				if fx_r > 0.0:
 					_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.32, false)
 			FxIds.GEYSER_BURST:

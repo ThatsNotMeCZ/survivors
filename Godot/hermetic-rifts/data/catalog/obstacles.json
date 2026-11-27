@@ -30,9 +30,9 @@
       "function": "cover",
       "vfx": {
         "type": "chimney_fire",
-        "offsetY": -72,
-        "width": 36,
-        "height": 44
+        "offsetY": -76,
+        "width": 26,
+        "height": 38
       }
     },
     "frozen-bollard": {

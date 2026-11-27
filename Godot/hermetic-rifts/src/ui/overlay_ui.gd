@@ -115,8 +115,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
 		if ek.keycode == KEY_R or ek.physical_keycode == KEY_R:
-			if _levelup != null and _levelup.reroll(app.world):
-				_play_ui("click")
+			if _levelup != null:
+				_levelup.reroll(app.world)
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action("offer_1"):
@@ -139,8 +139,18 @@ func _sync(app: Node) -> void:
 			_show_hud(app.world)
 		_raise_desk()
 		return
+	var prev_mode: StringName = _last_mode
 	_last_mode = app.overlay_mode
 	_last_offer_key = offer_key
+	if app.overlay_mode != prev_mode:
+		match String(app.overlay_mode):
+			"levelup":
+				_play_ui("levelup")
+			"recap":
+				var won: bool = app.world != null and (app.world.won or app.world.true_victory)
+				_play_ui("victory" if won else "defeat")
+			"archives", "crucible", "settings", "pause":
+				_play_ui("open")
 	_clear_buttons()
 	var is_menu: bool = app.overlay_mode == &"menu"
 	var is_archives: bool = app.overlay_mode == &"archives"

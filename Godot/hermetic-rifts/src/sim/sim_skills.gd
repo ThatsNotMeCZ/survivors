@@ -39,7 +39,7 @@ static func try_skills(world: SimWorld, input: InputFrame) -> void:
 		if slot == InputFrame.SLOT_SECONDARY:
 			is_vent = world.player.try_critical_vent(overheat_cfg, world.fx, world.player.x, world.player.y)
 		for effect_v: Variant in skill.get("effects", []):
-			_apply(world, input, effect_v, slot, element, is_vent)
+			_apply(world, input, effect_v, slot, element, is_vent, skill_id)
 		if slot == InputFrame.SLOT_UTILITY:
 			_trigger_utility_caltrops(world, input)
 		if is_vent:
@@ -59,6 +59,7 @@ static func _apply(
 	slot: StringName,
 	element: String,
 	is_vent: bool,
+	skill_id: String = "",
 ) -> void:
 	var effect: Dictionary = effect_v
 	var t: String = String(effect.get("type", ""))
@@ -70,11 +71,14 @@ static func _apply(
 	match t:
 		"projectile":
 			_fire_projectile(world, effect, is_primary, is_sec_or_spec, element, width_mul, range_mul)
+			world.fx.emit(FxIds.AETHER_SHOT if element == "aether" else FxIds.MUZZLE, world.player.x, world.player.y, 0x9AD4FF if element == "aether" else 0xFFAA55)
 		"dash":
-			_start_dash(world, input, effect)
+			_start_dash(world, input, effect, skill_id)
 		"self-slow":
 			SimStatus.apply_slow(world.player, float(effect.get("mul", 1.0)), float(effect.get("duration", 0.0)))
 		"delayed-strike":
+			if skill_id == "skill-astral-collapse":
+				world.fx.emit(FxIds.ASTRAL_COLLAPSE, world.aim_x, world.aim_y, 0x9B6BFF)
 			world.zones.spawn_delayed_strike(
 				world.aim_x,
 				world.aim_y,
@@ -89,7 +93,7 @@ static func _apply(
 		"tether":
 			_fire_tether(world, effect, is_sec_or_spec, element)
 		"melee-arc":
-			_swing_melee_arc(world, effect, is_sec_or_spec, element)
+			_swing_melee_arc(world, effect, is_sec_or_spec, element, skill_id)
 		"harpoon":
 			_fire_harpoon(world, effect, is_sec_or_spec, element, width_mul, range_mul)
 		"calcinatio-slam":
@@ -235,6 +239,7 @@ static func _lay_slow_line(
 		element,
 		is_sec_or_spec,
 	)
+	world.fx.emit(FxIds.BRIMSTONE_HISS, cx, cy, 0xFF7A3A)
 	if is_sec_or_spec:
 		SimAlchemy.trigger_surface_reaction(world, cx, cy, maxf(line_len * 0.5, line_width), true, element)
 
@@ -244,6 +249,7 @@ static func _swing_melee_arc(
 	effect: Dictionary,
 	is_sec_or_spec: bool,
 	element: String,
+	skill_id: String = "",
 ) -> void:
 	var aim: Vector2 = _aim_dir(world)
 	var range_v: float = float(effect.get("range", 86.0)) * world.stats.aoe_radius_mul
@@ -254,7 +260,8 @@ static func _swing_melee_arc(
 	var deflect: bool = bool(effect.get("deflectProjectiles", false))
 	var hit_x: float = world.player.x + aim.x * (range_v * 0.5)
 	var hit_y: float = world.player.y + aim.y * (range_v * 0.5)
-	world.fx.emit(FxIds.STRIKE, hit_x, hit_y, 0xFFAA55, range_v * 0.55)
+	var swing_fx: int = FxIds.FLAIL_SWING if (skill_id == "skill-incense-flail" or skill_id == "skill-cinder-flail") else FxIds.STRIKE
+	world.fx.emit(swing_fx, hit_x, hit_y, 0xFFAA55, range_v * 0.55)
 	var any_crit: bool = false
 	for e: int in world.enemies.cap:
 		if world.enemies.alive[e] == 0 or world.enemies.corpse_remain[e] > 0.0:
@@ -415,6 +422,7 @@ static func _cast_prism(
 			ty = world.player.y + (dy / dist) * max_deploy
 		var clamped: Vector2 = _clamp_pos(world, tx, ty, deploy_r)
 		world.zones.spawn_prism(clamped.x, clamped.y, deploy_r, deploy_dur, split_count, split_spread, split_dmg, element)
+		world.fx.emit(FxIds.PRISM_REFRACT, clamped.x, clamped.y, 0x9AD4FF)
 		return
 	var aim: Vector2 = _aim_dir(world)
 	var muzzle: float = world.player.radius + 8.0
@@ -440,6 +448,7 @@ static func _cast_prism(
 		"prism",
 		split_dmg,
 	):
+		world.fx.emit(FxIds.PRISM_REFRACT, world.player.x, world.player.y, 0x9AD4FF)
 		if world.projectiles.last_spawned >= 0:
 			world.projectiles.extra_float2[world.projectiles.last_spawned] = split_spread
 			world.projectiles.extra_int[world.projectiles.last_spawned] = split_count
@@ -465,6 +474,7 @@ static func _cast_solar_beam(world: SimWorld, effect: Dictionary, element: Strin
 		tick_iv,
 		element,
 	)
+	world.fx.emit(FxIds.SOLAR_BEAM, world.player.x, world.player.y, 0xFFE896)
 
 
 static func _activate_parry(world: SimWorld, effect: Dictionary) -> void:
@@ -490,7 +500,7 @@ static func _ring_censure_bell(
 	var px: float = world.player.x
 	var py: float = world.player.y
 	world.zones.spawn_censure_bell(px, py, rad, 0.45, element)
-	world.fx.emit(FxIds.STRIKE, px, py, 0xDFF6FF, rad)
+	world.fx.emit(FxIds.CENSURE_BELL, px, py, 0xDFF6FF, rad)
 	var any_crit: bool = false
 	for e: int in world.enemies.cap:
 		if world.enemies.alive[e] == 0 or world.enemies.corpse_remain[e] > 0.0:
@@ -532,6 +542,7 @@ static func _activate_iron_bulwark(world: SimWorld, effect: Dictionary) -> void:
 	world.player.bulwark_counter_damage = float(effect.get("counterDamage", 32.0))
 	world.player.bulwark_counter_range = float(effect.get("counterRange", 140.0))
 	world.player.bulwark_counter_arc_deg = float(effect.get("counterArcDeg", 90.0))
+	world.fx.emit(FxIds.IRON_BULWARK, world.player.x, world.player.y, 0xFFAA55)
 
 
 static func _perform_celestial_swap(world: SimWorld, effect: Dictionary, element: String) -> void:
@@ -591,7 +602,7 @@ static func _perform_celestial_swap(world: SimWorld, effect: Dictionary, element
 	world.player.y = clamped.y
 	world.player.iframe_remain = maxf(world.player.iframe_remain, float(effect.get("iframe", 0.22)))
 	world.zones.spawn_swap_anchor(old_x, old_y, 32.0, 0.45, element)
-	world.fx.emit(FxIds.DASH, old_x, old_y, 0x9B6BFF)
+	world.fx.emit(FxIds.AETHER_BLINK, old_x, old_y, 0x9B6BFF)
 	var arr_r: float = float(effect.get("arrivalRadius", 90.0)) * world.stats.aoe_radius_mul
 	var arr_dmg: float = float(effect.get("arrivalDamage", 28.0)) * world.stats.damage_mul
 	var stun_dur: float = float(effect.get("stunDuration", 1.2)) * world.stats.control_duration_mul
@@ -702,7 +713,7 @@ static func _push_out_pillars(world: SimWorld, px: float, py: float, r: float) -
 	return _clamp_pos(world, out_x, out_y, r)
 
 
-static func _start_dash(world: SimWorld, input: InputFrame, effect: Dictionary) -> void:
+static func _start_dash(world: SimWorld, input: InputFrame, effect: Dictionary, skill_id: String = "") -> void:
 	if float(effect.get("duration", 0.0)) <= 0.0:
 		return
 	var dx: float = input.move_x
@@ -721,7 +732,14 @@ static func _start_dash(world: SimWorld, input: InputFrame, effect: Dictionary) 
 	world.player.dash_vy = (dy / dist) * speed
 	world.player.dash_remain = float(effect.get("duration", 0.16))
 	world.player.iframe_remain = float(effect.get("iframe", 0.22))
-	world.fx.emit(FxIds.DASH, world.player.x, world.player.y, 0x9AD4FF)
+	var dash_fx: int = FxIds.DASH
+	if skill_id == "dash-furnace-rush":
+		dash_fx = FxIds.FURNACE_RUSH
+	elif skill_id == "dash-ash-step":
+		dash_fx = FxIds.ASH_STEP
+	elif skill_id == "dash-aether-blink":
+		dash_fx = FxIds.AETHER_BLINK
+	world.fx.emit(dash_fx, world.player.x, world.player.y, 0x9AD4FF)
 
 
 static func _trigger_utility_caltrops(world: SimWorld, input: InputFrame) -> void:

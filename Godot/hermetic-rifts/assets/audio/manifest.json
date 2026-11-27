@@ -34,6 +34,10 @@
     ]
   },
   "sfx": {
+    "banish": {
+      "src": "audio/sfx/ui/banish.ogg",
+      "volume": 1
+    },
     "click": {
       "src": "audio/sfx/ui/click.ogg",
       "volume": 1
@@ -46,6 +50,10 @@
       "src": "audio/sfx/ui/confirm.ogg",
       "volume": 1
     },
+    "crucible-upgrade": {
+      "src": "audio/sfx/ui/crucible-upgrade.ogg",
+      "volume": 1
+    },
     "defeat": {
       "src": "audio/sfx/ui/defeat.ogg",
       "volume": 1
@@ -54,12 +62,80 @@
       "src": "audio/sfx/ui/error.ogg",
       "volume": 1
     },
+    "hover": {
+      "src": "audio/sfx/ui/hover.ogg",
+      "volume": 1
+    },
+    "levelup": {
+      "src": "audio/sfx/ui/levelup.ogg",
+      "volume": 1
+    },
+    "lock": {
+      "src": "audio/sfx/ui/lock.ogg",
+      "volume": 1
+    },
     "open": {
       "src": "audio/sfx/ui/open.ogg",
       "volume": 1
     },
+    "reroll": {
+      "src": "audio/sfx/ui/reroll.ogg",
+      "volume": 1
+    },
     "victory": {
       "src": "audio/sfx/ui/victory.ogg",
+      "volume": 1
+    },
+    "aether-blink": {
+      "src": "audio/sfx/combat/aether-blink.ogg",
+      "volume": 1
+    },
+    "aether-shot": {
+      "src": "audio/sfx/combat/aether-shot.ogg",
+      "volume": 1
+    },
+    "alchemy-flash": {
+      "src": "audio/sfx/combat/alchemy-flash.ogg",
+      "volume": 1
+    },
+    "alchemy-frost": {
+      "src": "audio/sfx/combat/alchemy-frost.ogg",
+      "volume": 1
+    },
+    "ash-step": {
+      "src": "audio/sfx/combat/ash-step.ogg",
+      "volume": 1
+    },
+    "astral-collapse": {
+      "src": "audio/sfx/combat/astral-collapse.ogg",
+      "volume": 1
+    },
+    "boss-emerge": {
+      "src": "audio/sfx/combat/boss-emerge.ogg",
+      "volume": 1
+    },
+    "brimstone-hiss": {
+      "src": "audio/sfx/combat/brimstone-hiss.ogg",
+      "volume": 1
+    },
+    "censer-impact": {
+      "src": "audio/sfx/combat/censer-impact.ogg",
+      "volume": 1
+    },
+    "censure-bell": {
+      "src": "audio/sfx/combat/censure-bell.ogg",
+      "volume": 1
+    },
+    "crit-hit": {
+      "src": "audio/sfx/combat/crit-hit.ogg",
+      "volume": 1
+    },
+    "critical-vent": {
+      "src": "audio/sfx/combat/critical-vent.ogg",
+      "volume": 1
+    },
+    "crucible-impact": {
+      "src": "audio/sfx/combat/crucible-impact.ogg",
       "volume": 1
     },
     "dash": {
@@ -70,6 +146,22 @@
       "src": "audio/sfx/combat/death.ogg",
       "volume": 1
     },
+    "enemy-spit": {
+      "src": "audio/sfx/combat/enemy-spit.ogg",
+      "volume": 1
+    },
+    "flail-swing": {
+      "src": "audio/sfx/combat/flail-swing.ogg",
+      "volume": 1
+    },
+    "furnace-rush": {
+      "src": "audio/sfx/combat/furnace-rush.ogg",
+      "volume": 1
+    },
+    "geyser-burst": {
+      "src": "audio/sfx/combat/geyser-burst.ogg",
+      "volume": 1
+    },
     "hit": {
       "src": "audio/sfx/combat/hit.ogg",
       "volume": 1
@@ -78,20 +170,96 @@
       "src": "audio/sfx/combat/hurt.ogg",
       "volume": 1
     },
+    "iron-bulwark": {
+      "src": "audio/sfx/combat/iron-bulwark.ogg",
+      "volume": 1
+    },
+    "lightning-strike": {
+      "src": "audio/sfx/combat/lightning-strike.ogg",
+      "volume": 1
+    },
+    "lightning-windup": {
+      "src": "audio/sfx/combat/lightning-windup.ogg",
+      "volume": 1
+    },
     "muzzle": {
       "src": "audio/sfx/combat/muzzle.ogg",
+      "volume": 1
+    },
+    "overheat-backfire": {
+      "src": "audio/sfx/combat/overheat-backfire.ogg",
+      "volume": 1
+    },
+    "parry-reflect": {
+      "src": "audio/sfx/combat/parry-reflect.ogg",
+      "volume": 1
+    },
+    "phosphor-blast": {
+      "src": "audio/sfx/combat/phosphor-blast.ogg",
+      "volume": 1
+    },
+    "prism-refract": {
+      "src": "audio/sfx/combat/prism-refract.ogg",
+      "volume": 1
+    },
+    "sniper-telegraph": {
+      "src": "audio/sfx/combat/sniper-telegraph.ogg",
+      "volume": 1
+    },
+    "solar-beam": {
+      "src": "audio/sfx/combat/solar-beam.ogg",
       "volume": 1
     },
     "strike": {
       "src": "audio/sfx/combat/strike.ogg",
       "volume": 1
     },
+    "tether-latch": {
+      "src": "audio/sfx/combat/tether-latch.ogg",
+      "volume": 1
+    },
     "break": {
       "src": "audio/sfx/world/break.ogg",
       "volume": 1
     },
+    "essence-pickup": {
+      "src": "audio/sfx/world/essence-pickup.ogg",
+      "volume": 1
+    },
     "gem": {
       "src": "audio/sfx/world/gem.ogg",
+      "volume": 1
+    },
+    "geode-crack": {
+      "src": "audio/sfx/world/geode-crack.ogg",
+      "volume": 1
+    },
+    "monolith-rift": {
+      "src": "audio/sfx/world/monolith-rift.ogg",
+      "volume": 1
+    },
+    "relic-unlocked": {
+      "src": "audio/sfx/world/relic-unlocked.ogg",
+      "volume": 1
+    },
+    "ritual-rupture": {
+      "src": "audio/sfx/world/ritual-rupture.ogg",
+      "volume": 1
+    },
+    "ritual-tier-1": {
+      "src": "audio/sfx/world/ritual-tier-1.ogg",
+      "volume": 1
+    },
+    "ritual-tier-2": {
+      "src": "audio/sfx/world/ritual-tier-2.ogg",
+      "volume": 1
+    },
+    "teleporter-activate": {
+      "src": "audio/sfx/world/teleporter-activate.ogg",
+      "volume": 1
+    },
+    "vent-erupt": {
+      "src": "audio/sfx/world/vent-erupt.ogg",
       "volume": 1
     }
   }
