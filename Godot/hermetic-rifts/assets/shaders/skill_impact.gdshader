@@ -5,7 +5,7 @@ render_mode unshaded, blend_mix;
 
 uniform float u_time = 0.0;
 uniform float u_progress : hint_range(0.0, 1.0) = 0.0;
-uniform float u_kind : hint_range(0.0, 2.0) = 0.0;
+uniform float u_kind : hint_range(0.0, 3.0) = 0.0;
 uniform float u_is_crit : hint_range(0.0, 1.0) = 0.0;
 uniform float u_seed = 1.0;
 
@@ -81,7 +81,7 @@ void fragment() {
 				);
 				outc = vec4(sample_impact_ramp(0.0, heat), 0.95);
 			}
-		} else {
+		} else if (u_kind < 2.5) {
 			// Kind 2: Tether Latch / Conduit / Ritual / Frost shock — toothed voltaic-solar ring + star burst + sparks
 			float wave_r = clamp(u_progress / 0.82, 0.08, 1.0) * 0.82;
 			float ring = 1.0 - smoothstep(0.035, 0.095, abs(r - wave_r));
@@ -94,6 +94,44 @@ void fragment() {
 			if (mask > bayer * 0.40 + 0.04 + erode * 0.50) {
 				float heat = clamp(0.26 + ring * 0.44 + teeth * 0.42 + core * 0.50 + sparks * 0.55, 0.0, 1.0);
 				outc = vec4(sample_impact_ramp(5.0, heat), 0.94);
+			}
+		} else {
+			// Kind 3: White-Phosphorus Gland single detonation — incandescent white-gold core flash, jagged shock ring, billowing smoke & 12 sparks
+			float t = clamp(u_progress, 0.0, 1.0);
+			float wave_r = mix(0.14, 0.94, pow(t, 0.52));
+			float jag = (px_vnoise(vec2(ang * 6.0 + u_seed, t * 3.5)) - 0.5) * 0.12;
+			float hw = mix(0.15, 0.045, t);
+			float ring = (1.0 - smoothstep(hw * 0.35, hw, abs(r - (wave_r + jag)))) * (1.0 - smoothstep(0.42, 0.92, t));
+			float flash = (1.0 - smoothstep(0.0, mix(0.58, 0.16, t), r)) * (1.0 - smoothstep(0.0, 0.34, t));
+			float puff_n = px_fbm(p * 3.6 - normalize(p + vec2(0.0001)) * t * 1.8 + vec2(u_seed * 4.7, u_seed * 2.1));
+			float cloud_r = mix(0.22, 0.86, pow(t, 0.48)) + (puff_n - 0.5) * 0.26;
+			float hollow = smoothstep(0.28, 0.82, t) * (1.0 - smoothstep(0.0, mix(0.06, 0.56, t), r));
+			float cloud = clamp((1.0 - smoothstep(cloud_r - 0.24, cloud_r, r)) - hollow * 0.82, 0.0, 1.0) * (1.0 - smoothstep(0.58, 1.0, t));
+			float sparks = fx_debris_burst(p, t, u_seed + 7.9, 12);
+
+			float mask = max(max(ring, flash), max(cloud, sparks));
+			if (mask > bayer * 0.38 + 0.05 + erode * 0.45) {
+				float heat = clamp(
+					flash * 1.25
+					+ ring * (0.90 - t * 0.40)
+					+ sparks * 1.05
+					+ cloud * ((1.0 - t * 0.82) * (0.45 + puff_n * 0.55)),
+					0.0,
+					1.0
+				);
+				// Resurrect 64 white-phosphorus ramp: ash -> crimson -> orange -> sulfur gold -> incandescent white
+				vec3 c_ash   = vec3(0.243, 0.208, 0.275); // #3e3546
+				vec3 c_deep  = vec3(0.682, 0.137, 0.204); // #ae2334
+				vec3 c_mid   = vec3(0.918, 0.310, 0.212); // #ea4f36
+				vec3 c_hot   = vec3(0.969, 0.588, 0.090); // #f79617
+				vec3 c_gold  = vec3(0.984, 1.000, 0.525); // #fbff86
+				vec3 c_white = vec3(1.000, 1.000, 1.000); // #ffffff
+				vec3 col = mix(c_ash, c_deep, smoothstep(0.08, 0.24, heat));
+				col = mix(col, c_mid, smoothstep(0.24, 0.44, heat));
+				col = mix(col, c_hot, smoothstep(0.44, 0.64, heat));
+				col = mix(col, c_gold, smoothstep(0.64, 0.82, heat));
+				col = mix(col, c_white, smoothstep(0.82, 0.96, heat));
+				outc = vec4(lut_sample(col, u_lut_tex), 0.95);
 			}
 		}
 	}

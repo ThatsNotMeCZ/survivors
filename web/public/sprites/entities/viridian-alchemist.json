@@ -1,0 +1,36 @@
+{
+  "frameWidth": 56,
+  "frameHeight": 64,
+  "anims": {
+    "idle": {
+      "frames": [0, 8],
+      "frameRate": 2,
+      "repeat": -1
+    },
+    "walk": {
+      "frames": [1, 2, 3],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    "attack-fan": {
+      "frames": [4, 5],
+      "frameRate": 6,
+      "repeat": 0
+    },
+    "attack-meteor": {
+      "frames": [4, 6],
+      "frameRate": 5,
+      "repeat": 0
+    },
+    "attack": {
+      "frames": [4, 7],
+      "frameRate": 6,
+      "repeat": 0
+    },
+    "summon": {
+      "frames": [4, 6],
+      "frameRate": 5,
+      "repeat": 0
+    }
+  }
+}

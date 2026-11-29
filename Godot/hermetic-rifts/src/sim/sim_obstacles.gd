@@ -873,16 +873,18 @@ static func _try_place_sealed_monolith(world: SimWorld, cfg: Dictionary, rng: Si
 	pillar.spawn_queue = 0
 	pillar.spawn_timer = 0.0
 	var anchor_count: int = maxi(1, int(mono_cfg.get("anchorCount", 2)))
-	var min_d: float = float(mono_cfg.get("anchorMinDistFromPillar", 220.0))
-	var max_d: float = maxf(min_d + 10.0, float(mono_cfg.get("anchorMaxDistFromPillar", 520.0)))
+	var min_d: float = float(mono_cfg.get("anchorMinDistFromPillar", 680.0))
+	var max_d: float = maxf(min_d + 10.0, float(mono_cfg.get("anchorMaxDistFromPillar", 1550.0)))
+	var min_anchor_sep: float = float(mono_cfg.get("anchorMinSpacing", 700.0))
 	var anchor_r: float = float(mono_cfg.get("anchorRadius", 14.0))
 	var is_circ: bool = world.arena_shape == "circle"
-	var max_arena_r: float = maxf(100.0, world.arena_radius - 120.0)
+	var max_arena_r: float = maxf(100.0, world.arena_radius - 200.0)
 	var base_ang: float = rng.next() * TAU
+	var placed_anchors: Array[Vector2] = []
 	for a: int in anchor_count:
 		var chosen: Vector2 = Vector2.INF
-		for attempt: int in 24:
-			var ang: float = base_ang + float(a) * (TAU / float(anchor_count)) + (rng.next() - 0.5) * 0.9 + float(attempt) * 0.35
+		for attempt: int in 40:
+			var ang: float = base_ang + float(a) * (TAU / float(anchor_count)) + (rng.next() - 0.5) * 1.1 + float(attempt) * 0.42
 			var dist: float = min_d + rng.next() * (max_d - min_d)
 			var ax: float = pillar.x + cos(ang) * dist
 			var ay: float = pillar.y + sin(ang) * dist
@@ -893,19 +895,26 @@ static func _try_place_sealed_monolith(world: SimWorld, cfg: Dictionary, rng: Si
 			else:
 				var w_b: float = float(world.catalog.world.get("width", 4000.0))
 				var h_b: float = float(world.catalog.world.get("height", 4000.0))
-				ax = clampf(ax, 140.0, w_b - 140.0)
-				ay = clampf(ay, 140.0, h_b - 140.0)
-			if sqrt((ax - world.player.x) ** 2.0 + (ay - world.player.y) ** 2.0) < 120.0:
+				ax = clampf(ax, 180.0, w_b - 180.0)
+				ay = clampf(ay, 180.0, h_b - 180.0)
+			if sqrt((ax - world.player.x) ** 2.0 + (ay - world.player.y) ** 2.0) < 160.0:
 				continue
-			if sqrt((ax - world.teleporter_x) ** 2.0 + (ay - world.teleporter_y) ** 2.0) < 160.0:
+			if sqrt((ax - world.teleporter_x) ** 2.0 + (ay - world.teleporter_y) ** 2.0) < 200.0:
 				continue
-			if sqrt((ax - pillar.x) ** 2.0 + (ay - pillar.y) ** 2.0) < min_d * 0.65:
+			if sqrt((ax - pillar.x) ** 2.0 + (ay - pillar.y) ** 2.0) < min_d * 0.75:
+				continue
+			var too_close: bool = false
+			for prev: Vector2 in placed_anchors:
+				if sqrt((ax - prev.x) ** 2.0 + (ay - prev.y) ** 2.0) < min_anchor_sep:
+					too_close = true
+					break
+			if too_close:
 				continue
 			chosen = Vector2(ax, ay)
 			break
 		if chosen.x == INF:
-			var fallback_ang: float = base_ang + float(a) * PI
-			chosen = Vector2(pillar.x + cos(fallback_ang) * min_d, pillar.y + sin(fallback_ang) * min_d)
+			var fallback_ang: float = base_ang + float(a) * (TAU / float(anchor_count))
+			chosen = Vector2(cos(fallback_ang) * (max_arena_r * 0.58), sin(fallback_ang) * (max_arena_r * 0.58))
 			if is_circ:
 				chosen = SimCollision.clamp_to_circle(chosen.x, chosen.y, max_arena_r)
 		var a_idx: int = spawn(world, &"seal_anchor", chosen.x, chosen.y, "Seal Anchor", 0.0, "rift-seal-anchor")
@@ -913,6 +922,7 @@ static func _try_place_sealed_monolith(world: SimWorld, cfg: Dictionary, rng: Si
 			world.obstacles.items[a_idx].parent_id = pillar.id
 			world.obstacles.items[a_idx].radius = anchor_r
 			placed.append(chosen)
+			placed_anchors.append(chosen)
 
 
 static func spawn_sealed_monolith_at(world: SimWorld, px: float, py: float, anchors: Array[Vector2]) -> int:

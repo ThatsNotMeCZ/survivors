@@ -4,14 +4,18 @@ render_mode blend_premul_alpha, unshaded;
 uniform vec4 u_rune_dim : source_color = vec4(0.50, 0.08, 0.02, 1.0);
 uniform vec4 u_rune_hot : source_color = vec4(0.96, 0.56, 0.14, 1.0);
 uniform float u_use_chroma : hint_range(0.0, 1.0) = 0.0;
+uniform float u_rotate_speed = 0.087;
 
 void fragment() {
-	vec2 center = vec2(0.5);
-	vec2 d = UV - center;
-	float angle = TIME * 0.087;
-	float ca = cos(angle);
-	float sa = sin(angle);
-	vec2 rot_uv = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca) + center;
+	vec2 rot_uv = UV;
+	if (abs(u_rotate_speed) > 0.0001) {
+		vec2 center = vec2(0.5);
+		vec2 d = UV - center;
+		float angle = TIME * u_rotate_speed;
+		float ca = cos(angle);
+		float sa = sin(angle);
+		rot_uv = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca) + center;
+	}
 	vec4 out_col = vec4(0.0);
 	if (rot_uv.x >= 0.0 && rot_uv.x <= 1.0 && rot_uv.y >= 0.0 && rot_uv.y <= 1.0) {
 		vec4 base = texture(TEXTURE, rot_uv);

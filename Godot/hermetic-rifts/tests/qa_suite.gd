@@ -1404,10 +1404,10 @@ func _suite_12_conduit_removal_and_assets(cat: Catalog) -> bool:
 		"res://assets/sprites/generated/items/px-item-lodestone-seal.png": Vector2i(24, 24),
 		"res://assets/sprites/generated/items/px-item-unstable-retort.png": Vector2i(24, 24),
 		"res://assets/sprites/generated/items/px-item-janus-scale.png": Vector2i(24, 24),
-		"res://assets/sprites/generated/env/rift-pillar.png": Vector2i(96, 48),
+		"res://assets/sprites/generated/env/rift-pillar.png": Vector2i(186, 104),
 		"res://assets/sprites/generated/env/rift-seal-anchor.png": Vector2i(32, 16),
 		"res://assets/sprites/generated/pickups/relic-pickup.png": Vector2i(48, 24),
-		"res://assets/sprites/generated/enemies/rift-guardian.png": Vector2i(240, 40),
+		"res://assets/sprites/generated/enemies/rift-guardian.png": Vector2i(448, 56),
 		"res://assets/sprites/generated/vfx/lightning-impact.png": Vector2i(128, 32),
 	}
 	for path_str: String in expected_pngs.keys():

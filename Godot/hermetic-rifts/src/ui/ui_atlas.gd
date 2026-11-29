@@ -23,7 +23,6 @@ const ENTITY_GENERATED_PATHS: Dictionary = {
 }
 
 const ENTITY_FALLBACK_IDS: Dictionary = {
-	"viridian-alchemist": "penitent",
 	"arch-alchemist": "voltaic-regent",
 }
 
@@ -611,13 +610,13 @@ static func entity_def(id: String) -> Dictionary:
 	var base: Dictionary = entities.get(id, {})
 	if id == "rift-guardian" and base.is_empty():
 		base = {
-			"frameWidth": 40,
-			"frameHeight": 40,
+			"frameWidth": 56,
+			"frameHeight": 56,
 			"anims": {
-				"idle": {"frames": [0], "frameRate": 4, "repeat": -1},
+				"idle": {"frames": [0, 6], "frameRate": 2, "repeat": -1},
 				"walk": {"frames": [1, 2, 3], "frameRate": 6, "repeat": -1},
 				"attack": {"frames": [4, 5], "frameRate": 6, "repeat": 0},
-				"attack-nova": {"frames": [4, 5], "frameRate": 4, "repeat": 0},
+				"attack-nova": {"frames": [4, 7], "frameRate": 4, "repeat": 0},
 			},
 		}
 	if not _sidecar_defs.has(id):

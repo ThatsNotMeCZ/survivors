@@ -132,6 +132,7 @@ var _gem_layers: Array[MultiMeshInstance2D] = []
 var _lut_tex: Texture2D
 var _prism_tex: Texture2D
 var _pickup_spark_tex: Texture2D
+var _glow_tex: Texture2D
 var _charge_active: float = 0.0
 var _cracks_cooled: float = 0.0
 var _smooth_ritual_tier: float = 0.0
@@ -174,6 +175,7 @@ func _ready() -> void:
 	_lut_tex = UiAtlas.lut_tex()
 	_prism_tex = _make_prism_texture()
 	_pickup_spark_tex = _make_pickup_spark_texture()
+	_glow_tex = _radial(Color.WHITE, 32)
 	_floor_root = Node2D.new()
 	_floor_root.z_index = -30
 	add_child(_floor_root)
@@ -584,6 +586,7 @@ func _sync_circle(
 			_mat_circle.set_shader_parameter("u_rune_dim", pal["deep"])
 			_mat_circle.set_shader_parameter("u_rune_hot", pal["hot"])
 			_mat_circle.set_shader_parameter("u_use_chroma", 1.0)
+			_mat_circle.set_shader_parameter("u_rotate_speed", 0.0)
 	else:
 		_circle.visible = false
 	var style: float = _stage_shader_style(stage_id, biome)
@@ -1096,15 +1099,15 @@ func _sync_rift_pillar_obstacle(
 		gcol = Color("77ffff")
 	elif obs.state == &"cleared":
 		frame_idx = 2
-	spr.texture = UiAtlas.generated_frame("env/rift-pillar.png", 32, 48, frame_idx, gcol)
+	spr.texture = UiAtlas.generated_frame("env/rift-pillar.png", 62, 104, frame_idx, gcol)
 	spr.z_index = 5
-	_apply_pillar_origin(spr, obs.radius, 48.0)
+	_apply_pillar_origin(spr, obs.radius, 104.0)
 	glow.visible = not reduce_vfx and obs.state != &"cleared"
 	if glow.visible:
-		glow.position = Vector2(obs.x, obs.y)
-		var pulse: float = 0.30 + 0.12 * sin(run_time * 5.0)
+		glow.position = Vector2(obs.x, obs.y - 26.0)
+		var pulse: float = 0.34 + 0.14 * sin(run_time * 5.0)
 		glow.modulate = Color(gcol.r, gcol.g, gcol.b, pulse)
-		glow.scale = Vector2(2.2, 2.2) if obs.state == &"rift_open" else Vector2(1.7, 1.7)
+		glow.scale = Vector2(2.8, 2.8) if obs.state == &"rift_open" else Vector2(1.9, 1.9)
 
 
 func _sync_seal_anchor_obstacle(
@@ -1530,8 +1533,6 @@ func _sync_cleave_fx(world: SimWorld, dt: float, reduce_vfx: bool) -> void:
 func _entity_modulate(def_id: String) -> Color:
 	if UiAtlas.has_own_entity_tex(def_id):
 		return Color.WHITE
-	if def_id == "viridian-alchemist":
-		return Color("7af092")
 	if def_id == "arch-alchemist":
 		return Color("ffbe55")
 	return Color.WHITE
@@ -1781,22 +1782,15 @@ func _sync_zones(world: SimWorld, reduce_vfx: bool) -> void:
 			spr.z_index = 2
 			spr.modulate = Color(1.0, 1.0, 1.0, 0.92 if world.zones.remain[i] > 0.6 else 0.5)
 		elif k == ZonePool.ZONE_PHOSPHOR_BLAST:
-			var sm_pg: ShaderMaterial = _slot_mat(_zone_mats, i, "shock", "res://assets/shaders/boss_shockwave.gdshader", true)
-			spr.material = sm_pg
-			spr.texture = _placeholder(Color.WHITE, 64)
+			# Brief 0.20s priming spark on the corpse (no shockwave — the single detonation plays on FxIds.PHOSPHOR_BLAST).
+			spr.material = null
+			spr.texture = _glow_tex
 			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
-			var span_pg: float = maxf(world.zones.radius[i] * 2.0, 32.0)
-			spr.scale = Vector2(span_pg / 64.0, span_pg / 64.0)
+			var prime_scale: float = lerpf(1.05, 0.35, clampf(progress, 0.0, 1.0))
+			spr.scale = Vector2(prime_scale, prime_scale)
 			spr.z_index = 3
-			spr.modulate = Color("f5d76e")
-			if sm_pg != null:
-				sm_pg.set_shader_parameter("u_progress", clampf(0.2 + progress * 0.8, 0.0, 1.0))
-				sm_pg.set_shader_parameter("u_thickness", 0.16)
-				sm_pg.set_shader_parameter("u_style", 0.0)
-				sm_pg.set_shader_parameter("u_time", world.run_time)
-				sm_pg.set_shader_parameter("u_seed", float(i + 1) * 6.13)
-				sm_pg.set_shader_parameter("u_quad_px", Vector2(span_pg, span_pg))
-				sm_pg.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+			var prime_col: Color = Color("f79617").lerp(Color("ffffff"), clampf(progress, 0.0, 1.0))
+			spr.modulate = Color(prime_col.r, prime_col.g, prime_col.b, 0.88 if not reduce_vfx else 0.55)
 		else:
 			var im: ShaderMaterial = _slot_mat(_zone_mats, i, "impact", "res://assets/shaders/skill_impact.gdshader", true)
 			spr.material = im
@@ -2163,10 +2157,6 @@ func _draw_player_buff_rings(world: SimWorld) -> void:
 
 func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 	var geode_dur: float = maxf(float(DictUtil.d(world.catalog.loop, "mercuryGeode").get("collapseDuration", 12.0)), 0.001)
-	var pillars: Dictionary = {}
-	for i: int in world.obstacles.cap:
-		if world.obstacles.alive[i] != 0 and world.obstacles.items[i].type == &"rift_pillar":
-			pillars[world.obstacles.items[i].id] = Vector2(world.obstacles.items[i].x, world.obstacles.items[i].y)
 	for i: int in world.obstacles.cap:
 		if world.obstacles.alive[i] == 0:
 			continue
@@ -2176,9 +2166,6 @@ func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 			var frac: float = clampf(obs.collapse_timer / geode_dur, 0.0, 1.0)
 			var gcol := Color("ff5533") if obs.collapse_timer < 4.0 and flash else Color("7ad4ff")
 			draw_arc(opos, obs.radius + 8.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 20, gcol, 2.0)
-		elif obs.type == &"seal_anchor" and obs.state == &"intact" and pillars.has(obs.parent_id):
-			var ppos: Vector2 = pillars[obs.parent_id]
-			draw_dashed_line(opos, ppos, Color("5ec8d4") if not flash else Color("77ffff"), 1.0, 6.0)
 
 
 func _draw_zone_telegraphs(world: SimWorld, _flash: bool) -> void:
@@ -2409,7 +2396,7 @@ func _consume_fx(app: Node) -> void:
 			FxIds.LIGHTNING_STRIKE:
 				_spawn_lightning_impact(fx_x, fx_y)
 			FxIds.PHOSPHOR_BLAST:
-				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 55.0), 0.32, false)
+				_spawn_impact(fx_x, fx_y, 3.0, maxf(fx_r, 55.0), 0.38, false)
 			FxIds.MONOLITH_RIFT_OPENED:
 				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false)
 			FxIds.RELIC_UNLOCKED:
