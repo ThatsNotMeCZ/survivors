@@ -281,7 +281,11 @@
     "anchorMinDistFromPillar": 680,
     "anchorMaxDistFromPillar": 1550,
     "anchorMinSpacing": 700,
+    "discoverRadius": 380,
     "fodderSpawnCount": 6,
+    "fodderSpawnInterval": 1.6,
+    "maxActiveRiftFodder": 10,
+    "miniBossSpawnDelay": 9.0,
     "miniBossId": "rift-guardian",
     "rewardItemId": "homunculus-sting"
   },

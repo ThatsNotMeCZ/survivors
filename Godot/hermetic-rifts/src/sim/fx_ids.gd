@@ -45,3 +45,4 @@ const SNIPER_TELEGRAPH: int = 40
 const ENEMY_SPIT: int = 41
 const TELEPORTER_ACTIVATE: int = 42
 const VOLATILE_EXPLODE: int = 43
+const SEAL_ANCHOR_BROKEN: int = 44

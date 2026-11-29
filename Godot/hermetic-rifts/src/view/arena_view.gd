@@ -2157,6 +2157,9 @@ func _draw_player_buff_rings(world: SimWorld) -> void:
 
 func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 	var geode_dur: float = maxf(float(DictUtil.d(world.catalog.loop, "mercuryGeode").get("collapseDuration", 12.0)), 0.001)
+	var mono_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "sealedMonolith")
+	var mb_delay: float = maxf(0.01, float(mono_cfg.get("miniBossSpawnDelay", 9.0)))
+	var ppos := Vector2(world.player.x, world.player.y)
 	for i: int in world.obstacles.cap:
 		if world.obstacles.alive[i] == 0:
 			continue
@@ -2166,6 +2169,48 @@ func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 			var frac: float = clampf(obs.collapse_timer / geode_dur, 0.0, 1.0)
 			var gcol := Color("ff5533") if obs.collapse_timer < 4.0 and flash else Color("7ad4ff")
 			draw_arc(opos, obs.radius + 8.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 20, gcol, 2.0)
+		elif obs.type == &"seal_anchor" and obs.state == &"intact" and ppos.distance_to(opos) <= 450.0:
+			var pillar: SimObstacle = _find_obstacle_by_id(world, obs.parent_id)
+			if pillar != null and pillar.state == &"sealed":
+				_draw_monolith_hint_ray(opos, Vector2(pillar.x, pillar.y), world.run_time)
+		elif obs.type == &"rift_pillar":
+			if obs.state == &"sealed" and ppos.distance_to(opos) <= 450.0:
+				for j: int in world.obstacles.cap:
+					if world.obstacles.alive[j] == 0:
+						continue
+					var anc: SimObstacle = world.obstacles.items[j]
+					if anc.type == &"seal_anchor" and anc.parent_id == obs.id and anc.state == &"intact":
+						_draw_monolith_hint_ray(opos, Vector2(anc.x, anc.y), world.run_time)
+			elif obs.state == &"rift_open" and not obs.mini_boss_spawned:
+				var prog: float = clampf(1.0 - obs.mini_boss_timer / mb_delay, 0.0, 1.0)
+				var pulse_a: float = 0.55 + 0.35 * sin(world.run_time * 8.0)
+				draw_arc(opos, obs.radius + 14.0, 0.0, TAU, 28, Color(0.10, 0.20, 0.25, 0.45), 3.0)
+				draw_arc(opos, obs.radius + 14.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 28, Color(0.47, 1.0, 1.0, pulse_a), 3.0)
+
+
+func _find_obstacle_by_id(world: SimWorld, obs_id: int) -> SimObstacle:
+	if obs_id <= 0 or world.obstacles == null:
+		return null
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] != 0 and world.obstacles.items[i].id == obs_id:
+			return world.obstacles.items[i]
+	return null
+
+
+func _draw_monolith_hint_ray(from_pos: Vector2, to_pos: Vector2, run_time: float) -> void:
+	var delta: Vector2 = to_pos - from_pos
+	var dist: float = delta.length()
+	if dist < 24.0:
+		return
+	var dir: Vector2 = delta / dist
+	var seg_len: float = minf(135.0, dist * 0.45)
+	var pulse: float = 0.28 + 0.22 * sin(run_time * 4.0)
+	var p0: Vector2 = from_pos + dir * 20.0
+	var p1: Vector2 = from_pos + dir * (20.0 + seg_len)
+	draw_line(p0, p1, Color(0.47, 1.0, 1.0, pulse * 0.55), 3.0)
+	var bead_t: float = fposmod(run_time * 0.85, 1.0)
+	var bead_pos: Vector2 = p0.lerp(p1, bead_t)
+	draw_circle(bead_pos, 3.0, Color(0.78, 1.0, 1.0, (1.0 - bead_t) * 0.85))
 
 
 func _draw_zone_telegraphs(world: SimWorld, _flash: bool) -> void:
@@ -2399,6 +2444,11 @@ func _consume_fx(app: Node) -> void:
 				_spawn_impact(fx_x, fx_y, 3.0, maxf(fx_r, 55.0), 0.38, false)
 			FxIds.MONOLITH_RIFT_OPENED:
 				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false)
+			FxIds.SEAL_ANCHOR_BROKEN:
+				var pillar: SimObstacle = _find_obstacle_by_id(world, tint)
+				if pillar != null:
+					_spawn_arc(fx_x, fx_y, pillar.x, pillar.y - 24.0, Color("77ffff"), 0.75)
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 42.0), 0.36, false)
 			FxIds.RELIC_UNLOCKED:
 				_spawn_impact(fx_x, fx_y, 0.0, 48.0, 0.36, false)
 			FxIds.VOLATILE_EXPLODE:

@@ -156,7 +156,7 @@ void fragment() {
 			float guide_crust = smoothstep(0.04, 0.24, guide_fissure);
 			float guide_vein = smoothstep(0.28, 0.72, guide_fissure);
 			// Pulse traveling INWARD (+r_px + u_time) toward the circle/portal center
-			float inward_flow = pow(0.5 + 0.5 * sin(r_px * 0.015 + u_time * 2.6), 2.0);
+			float inward_flow = pow(0.5 + 0.5 * sin(r_px * 0.015 + u_time * 1.1), 2.0);
 			float guide_near_boost = 1.0 - smoothstep(u_circle_r * 1.2, max_span * 0.85, r_px) * 0.25;
 
 			float crust = max(active_crust, guide_crust * 0.94);
@@ -164,8 +164,8 @@ void fragment() {
 			float mask = max(crust, core_glow * 0.50);
 
 			if (mask > bayer * 0.35 + 0.05) {
-				float chan_pulse = 0.72 + 0.28 * sin(u_time * mix(1.2, 2.8, u_progress) - r_px * 0.008);
-				float boss_flicker = 0.86 + 0.14 * sin(u_time * 1.05 + px_hash21(floor(p_world * 0.015)) * TAU);
+				float chan_pulse = 0.72 + 0.28 * sin(u_time * mix(0.55, 1.3, u_progress) - r_px * 0.008);
+				float boss_flicker = 0.86 + 0.14 * sin(u_time * 0.55 + px_hash21(floor(p_world * 0.015)) * TAU);
 				float pulse = mix(chan_pulse, boss_flicker, u_boss_active);
 
 				float active_heat = clamp(active_vein * (0.45 + 0.55 * u_progress + 0.10 * u_tier) + core_glow * 0.35, 0.0, 1.0) * pulse * (1.0 - u_cooled);

@@ -24,6 +24,10 @@ var parent_id: int = 0
 var wave_ids: Array[int] = []
 var spawn_queue: int = 0
 var spawn_timer: float = 0.0
+var spawn_seq: int = 0
+var discovered: bool = false
+var mini_boss_timer: float = 0.0
+var mini_boss_spawned: bool = false
 var reward_item_id: String = ""
 
 
@@ -50,4 +54,8 @@ func reset() -> void:
 	wave_ids.clear()
 	spawn_queue = 0
 	spawn_timer = 0.0
+	spawn_seq = 0
+	discovered = false
+	mini_boss_timer = 0.0
+	mini_boss_spawned = false
 	reward_item_id = ""

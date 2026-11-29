@@ -392,7 +392,13 @@ static func hit_aoe(
 	SimAlchemy.trigger_surface_reaction(world, x, y, radius, is_secondary_or_special, element)
 
 
-static func on_enemy_killed(world: SimWorld, obs_id: int) -> void:
+static func on_enemy_killed(
+	world: SimWorld,
+	obs_id: int,
+	was_mini_boss: bool = false,
+	kill_x: float = 0.0,
+	kill_y: float = 0.0,
+) -> void:
 	if obs_id <= 0:
 		return
 	for i: int in world.obstacles.cap:
@@ -407,7 +413,8 @@ static func on_enemy_killed(world: SimWorld, obs_id: int) -> void:
 				_complete_combat_obelisk(world, obs)
 			return
 		if obs.type == &"rift_pillar" and obs.state == &"rift_open":
-			_check_monolith_cleared(world, obs)
+			if was_mini_boss:
+				_check_monolith_cleared(world, obs, true, kill_x, kill_y)
 			return
 
 
@@ -872,6 +879,10 @@ static func _try_place_sealed_monolith(world: SimWorld, cfg: Dictionary, rng: Si
 	pillar.wave_ids.clear()
 	pillar.spawn_queue = 0
 	pillar.spawn_timer = 0.0
+	pillar.spawn_seq = 0
+	pillar.discovered = false
+	pillar.mini_boss_timer = 0.0
+	pillar.mini_boss_spawned = false
 	var anchor_count: int = maxi(1, int(mono_cfg.get("anchorCount", 2)))
 	var min_d: float = float(mono_cfg.get("anchorMinDistFromPillar", 680.0))
 	var max_d: float = maxf(min_d + 10.0, float(mono_cfg.get("anchorMaxDistFromPillar", 1550.0)))
@@ -933,6 +944,10 @@ static func spawn_sealed_monolith_at(world: SimWorld, px: float, py: float, anch
 	var pillar: SimObstacle = world.obstacles.items[p_idx]
 	pillar.state = &"sealed"
 	pillar.reward_item_id = String(mono_cfg.get("rewardItemId", "homunculus-sting"))
+	pillar.discovered = false
+	pillar.mini_boss_timer = 0.0
+	pillar.mini_boss_spawned = false
+	pillar.spawn_seq = 0
 	for pt: Vector2 in anchors:
 		var a_idx: int = spawn(world, &"seal_anchor", pt.x, pt.y, "Seal Anchor", 0.0, "rift-seal-anchor")
 		if a_idx >= 0:
@@ -952,8 +967,22 @@ static func damage_seal_anchor(world: SimWorld, index: int, damage: float) -> bo
 		obs.hp = 0.0
 		obs.state = &"broken"
 		world.fx.emit(FxIds.LIGHTNING_STRIKE, obs.x, obs.y, 0x77FFFF, 28.0)
+		world.fx.emit(FxIds.SEAL_ANCHOR_BROKEN, obs.x, obs.y, obs.parent_id, 28.0)
+		_discover_monolith(world, obs.parent_id)
 		_check_monolith_anchors(world, obs.parent_id)
 	return true
+
+
+static func _discover_monolith(world: SimWorld, pillar_id: int) -> void:
+	if pillar_id <= 0:
+		return
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] == 0:
+			continue
+		var obs: SimObstacle = world.obstacles.items[i]
+		if obs.type == &"rift_pillar" and obs.id == pillar_id:
+			obs.discovered = true
+			return
 
 
 static func _check_monolith_anchors(world: SimWorld, pillar_id: int) -> void:
@@ -978,31 +1007,58 @@ static func _check_monolith_anchors(world: SimWorld, pillar_id: int) -> void:
 static func _open_sealed_monolith(world: SimWorld, pillar: SimObstacle) -> void:
 	var mono_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "sealedMonolith")
 	pillar.state = &"rift_open"
+	pillar.discovered = true
 	pillar.wave_ids.clear()
-	pillar.spawn_queue = maxi(0, int(mono_cfg.get("fodderSpawnCount", 6)))
-	pillar.spawn_timer = 0.0
+	pillar.spawn_queue = 0
+	pillar.spawn_seq = 0
+	pillar.spawn_timer = 0.25
+	pillar.mini_boss_spawned = false
+	pillar.mini_boss_timer = maxf(0.0, float(mono_cfg.get("miniBossSpawnDelay", 9.0)))
 	world.fx.emit(FxIds.MONOLITH_RIFT_OPENED, pillar.x, pillar.y, 0x77FFFF, 96.0)
-	var mini_id: String = String(mono_cfg.get("miniBossId", "rift-guardian"))
-	if mini_id != "" and world.catalog.has_entity(mini_id):
-		_spawn_monolith_enemy(world, pillar, world.catalog.entity(mini_id), 0)
-	_check_monolith_cleared(world, pillar)
 
 
 static func _step_rift_pillar(world: SimWorld, pillar: SimObstacle, dt: float) -> void:
+	var mono_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "sealedMonolith")
+	if pillar.state == &"sealed":
+		if not pillar.discovered:
+			var disc_r: float = maxf(64.0, float(mono_cfg.get("discoverRadius", 380.0)))
+			var dx: float = world.player.x - pillar.x
+			var dy: float = world.player.y - pillar.y
+			if dx * dx + dy * dy <= disc_r * disc_r:
+				pillar.discovered = true
+		return
 	if pillar.state != &"rift_open":
 		return
-	if pillar.spawn_queue > 0:
-		pillar.spawn_timer -= dt
-		if pillar.spawn_timer <= 0.0:
-			var mono_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "sealedMonolith")
-			var total_fodder: float = maxf(1.0, float(mono_cfg.get("fodderSpawnCount", 6)))
-			pillar.spawn_timer = 2.5 / total_fodder
+	pillar.discovered = true
+	if not pillar.mini_boss_spawned:
+		pillar.mini_boss_timer -= dt
+		if pillar.mini_boss_timer <= 0.0:
+			pillar.mini_boss_timer = 0.0
+			pillar.mini_boss_spawned = true
+			var mini_id: String = String(mono_cfg.get("miniBossId", "rift-guardian"))
+			if mini_id != "" and world.catalog.has_entity(mini_id):
+				_spawn_monolith_enemy(world, pillar, world.catalog.entity(mini_id), 0)
+				world.fx.emit(FxIds.MONOLITH_RIFT_OPENED, pillar.x, pillar.y, 0x77FFFF, 120.0)
+	pillar.spawn_timer -= dt
+	if pillar.spawn_timer <= 0.0:
+		var interval: float = maxf(0.25, float(mono_cfg.get("fodderSpawnInterval", 1.6)))
+		var max_active: int = maxi(1, int(mono_cfg.get("maxActiveRiftFodder", 10)))
+		pillar.spawn_timer = interval
+		if _count_rift_fodder(world, pillar.id) < max_active:
 			var stage: Dictionary = SimLoop.current_stage(world)
 			var fodder_id: String = String(stage.get("fodder", "ember-mite"))
 			if world.catalog.has_entity(fodder_id):
-				_spawn_monolith_enemy(world, pillar, world.catalog.entity(fodder_id), pillar.spawn_queue)
-			pillar.spawn_queue -= 1
+				_spawn_monolith_enemy(world, pillar, world.catalog.entity(fodder_id), pillar.spawn_seq)
+				pillar.spawn_seq += 1
 	_check_monolith_cleared(world, pillar)
+
+
+static func _count_rift_fodder(world: SimWorld, pillar_id: int) -> int:
+	var n: int = 0
+	for i: int in world.enemies.cap:
+		if world.enemies.alive[i] != 0 and world.enemies.source_obstacle_id[i] == pillar_id and world.enemies.is_mini_boss[i] == 0:
+			n += 1
+	return n
 
 
 static func _spawn_monolith_enemy(world: SimWorld, pillar: SimObstacle, def: Dictionary, slot_seed: int) -> void:
@@ -1016,18 +1072,26 @@ static func _spawn_monolith_enemy(world: SimWorld, pillar: SimObstacle, def: Dic
 		pillar.wave_ids.append(e_idx)
 
 
-static func _check_monolith_cleared(world: SimWorld, pillar: SimObstacle) -> void:
-	if pillar.state != &"rift_open" or pillar.spawn_queue > 0:
+static func _check_monolith_cleared(
+	world: SimWorld,
+	pillar: SimObstacle,
+	has_drop_pos: bool = false,
+	drop_x: float = 0.0,
+	drop_y: float = 0.0,
+) -> void:
+	if pillar.state != &"rift_open" or not pillar.mini_boss_spawned:
 		return
 	for i: int in world.enemies.cap:
-		if world.enemies.alive[i] != 0 and world.enemies.source_obstacle_id[i] == pillar.id:
+		if world.enemies.alive[i] != 0 and world.enemies.source_obstacle_id[i] == pillar.id and world.enemies.is_mini_boss[i] != 0:
 			return
 	pillar.state = &"cleared"
 	var item_id: String = pillar.reward_item_id if pillar.reward_item_id != "" else "homunculus-sting"
+	var rx: float = drop_x if has_drop_pos else pillar.x
+	var ry: float = drop_y if has_drop_pos else (pillar.y + pillar.radius + 18.0)
 	world.relic_pickups.append({
-		"x": pillar.x,
-		"y": pillar.y + pillar.radius + 18.0,
+		"x": rx,
+		"y": ry,
 		"radius": 20.0,
 		"item_id": item_id,
 	})
-	world.fx.emit(FxIds.GEM, pillar.x, pillar.y + pillar.radius + 18.0, 0xF5D76E, 36.0)
+	world.fx.emit(FxIds.GEM, rx, ry, 0xF5D76E, 36.0)

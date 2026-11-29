@@ -940,7 +940,96 @@ func _on_draw_layer() -> void:
 	if _draw_layer == null or _world == null or not visible:
 		return
 	_draw_world_rings(_world)
+	_draw_monolith_indicators(_world)
 	_draw_overheat_arc(_world)
+
+
+func _draw_monolith_indicators(world: SimWorld) -> void:
+	if world.obstacles == null:
+		return
+	var vp_rect: Rect2 = _draw_layer.get_rect()
+	if vp_rect.size.x < 120.0 or vp_rect.size.y < 120.0:
+		return
+	var pulse: float = 0.5 + 0.5 * sin(world.run_time * 5.0)
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] == 0:
+			continue
+		var pillar: SimObstacle = world.obstacles.items[i]
+		if pillar.type != &"rift_pillar" or not pillar.discovered or pillar.state == &"cleared":
+			continue
+		if pillar.state == &"sealed":
+			for j: int in world.obstacles.cap:
+				if world.obstacles.alive[j] == 0:
+					continue
+				var anc: SimObstacle = world.obstacles.items[j]
+				if anc.type == &"seal_anchor" and anc.parent_id == pillar.id and anc.state == &"intact":
+					var apos: Vector2 = _world_to_hud(anc.x, anc.y)
+					_draw_offscreen_indicator(apos, vp_rect, Color("77ffff"), Color(0.05, 0.14, 0.18, 0.9), 0.95, pulse, 0)
+			var ppos: Vector2 = _world_to_hud(pillar.x, pillar.y - 24.0)
+			_draw_offscreen_indicator(ppos, vp_rect, Color("d8c57a"), Color(0.14, 0.11, 0.07, 0.85), 0.85, pulse * 0.5, 1)
+		elif pillar.state == &"rift_open":
+			if not pillar.mini_boss_spawned:
+				var rpos: Vector2 = _world_to_hud(pillar.x, pillar.y - 24.0)
+				_draw_offscreen_indicator(rpos, vp_rect, Color("77ffff"), Color(0.06, 0.18, 0.24, 0.95), 1.15, pulse, 2)
+			else:
+				for e: int in world.enemies.cap:
+					if world.enemies.alive[e] != 0 and world.enemies.source_obstacle_id[e] == pillar.id and world.enemies.is_mini_boss[e] != 0:
+						var epos: Vector2 = _world_to_hud(world.enemies.x[e], world.enemies.y[e] - 16.0)
+						_draw_offscreen_indicator(epos, vp_rect, Color("ff6b4a"), Color("77ffff"), 1.3, pulse, 3)
+
+
+func _draw_offscreen_indicator(
+	target_pos: Vector2,
+	vp_rect: Rect2,
+	col: Color,
+	accent_col: Color,
+	scale_mul: float,
+	pulse: float,
+	style: int,
+) -> void:
+	if vp_rect.grow(-8.0).has_point(target_pos):
+		return
+	var center: Vector2 = vp_rect.get_center()
+	var delta: Vector2 = target_pos - center
+	if delta.length_squared() < 1.0:
+		return
+	var dir: Vector2 = delta.normalized()
+	var min_x: float = vp_rect.position.x + 36.0
+	var max_x: float = vp_rect.end.x - 36.0
+	var min_y: float = vp_rect.position.y + 74.0
+	var max_y: float = vp_rect.end.y - 68.0
+	var tx: float = INF
+	if absf(dir.x) > 0.0001:
+		tx = ((max_x if dir.x > 0.0 else min_x) - center.x) / dir.x
+	var ty: float = INF
+	if absf(dir.y) > 0.0001:
+		ty = ((max_y if dir.y > 0.0 else min_y) - center.y) / dir.y
+	var t_edge: float = minf(tx, ty)
+	var pos: Vector2 = center + dir * maxf(0.0, t_edge)
+	pos.x = clampf(pos.x, min_x, max_x)
+	pos.y = clampf(pos.y, min_y, max_y)
+	var perp := Vector2(-dir.y, dir.x)
+	var s: float = (10.0 + 1.5 * pulse) * scale_mul
+	var tip: Vector2 = pos + dir * (s * 1.15)
+	var wing_l: Vector2 = pos - dir * (s * 0.45) + perp * (s * 0.85)
+	var wing_r: Vector2 = pos - dir * (s * 0.45) - perp * (s * 0.85)
+	var tail: Vector2 = pos - dir * (s * 0.15)
+	var fill := Color(col.r, col.g, col.b, 0.72 + 0.25 * pulse)
+	var bg := Color(0.05, 0.04, 0.06, 0.82)
+	var pts := PackedVector2Array([tip, wing_l, tail, wing_r])
+	_draw_layer.draw_colored_polygon(pts, bg)
+	var inner_pts := PackedVector2Array([
+		pos + dir * (s * 0.92),
+		pos - dir * (s * 0.32) + perp * (s * 0.62),
+		pos - dir * (s * 0.05),
+		pos - dir * (s * 0.32) - perp * (s * 0.62),
+	])
+	_draw_layer.draw_colored_polygon(inner_pts, fill)
+	_draw_layer.draw_polyline(PackedVector2Array([tip, wing_l, tail, wing_r, tip]), accent_col, 1.5, true)
+	if style == 2 or style == 3:
+		var back_center: Vector2 = pos - dir * (s * 0.95)
+		_draw_layer.draw_arc(back_center, s * 0.42, 0.0, TAU, 16, accent_col, 1.8, true)
+		_draw_layer.draw_circle(back_center, s * 0.22, fill)
 
 
 func _draw_overheat_arc(world: SimWorld) -> void:

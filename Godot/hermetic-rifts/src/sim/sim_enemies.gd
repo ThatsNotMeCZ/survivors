@@ -349,7 +349,7 @@ static func kill(world: SimWorld, index: int) -> void:
 					world.boss_kill_with_lunar = true
 					break
 	if src_obs > 0:
-		SimObstacles.on_enemy_killed(world, src_obs)
+		SimObstacles.on_enemy_killed(world, src_obs, mini_boss, px, py)
 	SimPickups.spawn_enemy_drops(
 		world,
 		px,
