@@ -50,6 +50,8 @@ bool is_shadowed(vec2 pos) {
 	if (ray_blocked_by_pillar(pos, u_pillars2[3])) return true;
 	if (ray_blocked_by_pillar(pos, u_pillars3[0])) return true;
 	if (ray_blocked_by_pillar(pos, u_pillars3[1])) return true;
+	if (ray_blocked_by_pillar(pos, u_pillars3[2])) return true;
+	if (ray_blocked_by_pillar(pos, u_pillars3[3])) return true;
 	return false;
 }
 
@@ -60,16 +62,16 @@ float hazard_bubble_ring(vec2 p, float speed, float scale, float seed) {
 	float rx = px_hash21(cell + vec2(seed * 3.1, 7.7));
 	float ry = px_hash21(cell + vec2(19.3, seed * 5.3));
 	float life_t = fract(u_time * speed + rx * 6.2831853);
-	float rad = sin(clamp(life_t / 0.88, 0.0, 1.0) * 3.14159265) * (0.18 + ry * 0.14);
-	vec2 offset = (vec2(rx, ry) - vec2(0.5)) * 0.32;
+	float rad = sin(clamp(life_t / 0.88, 0.0, 1.0) * 3.14159265) * (0.20 + ry * 0.14);
+	vec2 offset = (vec2(rx, ry) - vec2(0.5)) * 0.28;
 	float d = length(local - offset);
 	float disk = step(d, rad) * step(life_t, 0.72);
-	float pop_ring = step(abs(d - rad), 0.055) * step(0.62, life_t) * step(life_t, 0.94);
-	return max(disk * 0.75, pop_ring) * step(0.045, rad);
+	float pop_ring = step(abs(d - rad), 0.08) * step(0.62, life_t) * step(life_t, 0.94);
+	return max(disk * 0.78, pop_ring) * step(0.06, rad);
 }
 
 void fragment() {
-	vec2 grid = fx_grid_dim();
+	vec2 grid = (u_kind < 1.5) ? fx_grid_dim_capped(48.0) : fx_grid_dim();
 	vec2 uv = quantize_uv(UV, grid);
 	vec2 cell = floor(uv * grid);
 	float bayer = px_bayer4(cell);
@@ -80,24 +82,23 @@ void fragment() {
 	vec4 outc = vec4(0.0);
 
 	if (u_kind < 0.5) {
-		// HAZ_METEOR / GEYSER TELEGRAPH: Bubbling molten well + concentric pressure rings (no cracks)
+		// HAZ_METEOR / GEYSER TELEGRAPH: Bubbling molten well + concentric pressure rings (no strobe)
 		if (r <= 1.02) {
 			float cell_w = 2.0 / max(grid.x, 24.0);
-			float march = step(0.24, fract(ang * 12.0 / 6.2831853 + u_time * 1.2));
-			float outer_ring = (1.0 - smoothstep(cell_w * 0.65, cell_w * 1.55, abs(r - 0.96))) * (0.68 + 0.32 * march);
+			float march = step(0.28, fract(ang * 10.0 / 6.2831853 + u_time * 0.9));
+			float outer_ring = (1.0 - smoothstep(cell_w * 0.65, cell_w * 1.55, abs(r - 0.94))) * (0.68 + 0.32 * march);
 
-			float fill_r = clamp(u_progress, 0.10, 1.0) * 0.96;
+			float fill_r = clamp(u_progress, 0.12, 1.0) * 0.92;
 			float fill_ring = (1.0 - smoothstep(cell_w * 0.6, cell_w * 1.5, abs(r - fill_r))) * 0.92;
 
-			// Bubbling liquid core welling up from below
-			float boil_t = u_reduce > 0.5 ? 0.0 : u_time * mix(2.0, 5.5, u_progress);
-			float boil_n = px_fbm(p * 3.4 + vec2(0.0, -boil_t * 0.35) + u_seed);
-			float bubbles = u_reduce > 0.5 ? 0.0 : hazard_bubble_ring(p, mix(0.35, 0.85, u_progress), 5.5, u_seed);
+			float boil_t = u_reduce > 0.5 ? 0.0 : u_time * mix(1.4, 3.2, u_progress);
+			float boil_n = px_fbm(p * 3.0 + vec2(0.0, -boil_t * 0.32) + u_seed);
+			float bubbles = u_reduce > 0.5 ? 0.0 : hazard_bubble_ring(p, mix(0.28, 0.60, u_progress), 3.2, u_seed);
 			float core_well = (1.0 - smoothstep(0.0, fill_r * 0.55, r)) * (0.55 + 0.45 * step(0.48, boil_n));
 			float inner_pool = step(r, fill_r) * (0.20 + 0.28 * u_progress + 0.22 * step(0.55, boil_n) + bubbles * 0.45);
 
-			float pulse = u_reduce > 0.5 ? 0.88 : (0.72 + 0.28 * sin(u_time * mix(7.0, 22.0, u_progress)));
-			float urgent = (u_reduce < 0.5 && u_progress > 0.72) ? (0.5 + 0.5 * sin(u_time * 28.0)) : 0.0;
+			float pulse = u_reduce > 0.5 ? 0.88 : (0.78 + 0.22 * sin(u_time * 9.0));
+			float urgent = (u_reduce < 0.5 && u_progress > 0.72) ? (0.5 + 0.5 * sin(u_time * 14.0)) : 0.0;
 
 			float mask = max(max(outer_ring, fill_ring), max(core_well * 0.82, inner_pool));
 			if (fx_cut(mask, bayer, 0.38)) {
@@ -106,48 +107,51 @@ void fragment() {
 					+ inner_pool * 0.42
 					+ core_well * 0.40
 					+ bubbles * 0.45
-					+ outer_ring * (0.55 + 0.40 * urgent)
+					+ outer_ring * (0.55 + 0.38 * urgent)
 					+ fill_ring * (0.62 + 0.35 * u_progress),
 					0.0,
 					1.0
 				) * pulse;
 				vec3 col = fx_ramp(u_style, heat);
-				float alpha = clamp(mask * mix(0.68, 0.95, u_progress), 0.0, 0.95);
+				float alpha = clamp(mask * mix(0.68, 0.94, u_progress), 0.0, 0.94);
 				outc = vec4(col, alpha);
 			}
 		}
 	} else if (u_kind < 1.5) {
-		// HAZ_POOL: Pixel puddle with splash-in, dark meniscus, stepped surface bands, and dither erosion
+		// HAZ_POOL: 3-layer pixel puddle (scorched floor blend -> jagged cooling crust rim -> readable molten core)
 		float splash = smoothstep(0.0, 0.08, u_progress);
-		float evaporate = smoothstep(0.74, 1.0, u_progress);
-		float anim_t = u_time * (u_reduce > 0.5 ? 0.0 : 0.22);
-		float edge_noise = px_fbm(p * 2.5 + vec2(u_seed * 1.7 + anim_t * 0.6, -u_seed * 1.3 - anim_t * 0.5));
-		float pool_r = (0.88 + (edge_noise - 0.5) * 0.20) * mix(0.55, 1.0, splash) * (1.0 - evaporate * 0.16);
-		float rim_band = clamp((pool_r - r) / 0.18, 0.0, 1.0);
-		float erosion_thresh = bayer * 0.58 + evaporate * 0.78;
+		float evaporate = smoothstep(0.72, 1.0, u_progress);
+		float anim_t = u_time * (u_reduce > 0.5 ? 0.0 : 0.20);
+		float edge_noise = px_fbm(p * 2.4 + vec2(u_seed * 1.7 + anim_t * 0.45, -u_seed * 1.3 - anim_t * 0.40));
+		float pool_r = (0.82 + (edge_noise - 0.5) * 0.18) * mix(0.58, 1.0, splash) * (1.0 - evaporate * 0.12);
+		float halo_r = pool_r + 0.16;
+		float scorch_band = clamp((halo_r - r) / 0.22, 0.0, 1.0);
+		float rim_band = clamp((pool_r - r) / 0.20, 0.0, 1.0);
+		float erosion_thresh = bayer * 0.52 + evaporate * 0.72 + 0.05;
 
 		if (r <= 1.02 && rim_band > erosion_thresh) {
 			vec2 flow = vec2(
-				px_fbm(p * 1.8 + vec2(anim_t, -anim_t * 0.8) + u_seed),
-				px_fbm(p * 1.8 + vec2(-anim_t * 0.8, anim_t) - u_seed)
+				px_fbm(p * 1.7 + vec2(anim_t, -anim_t * 0.8) + u_seed),
+				px_fbm(p * 1.7 + vec2(-anim_t * 0.8, anim_t) - u_seed)
 			);
-			float surface = px_fbm(p * 2.6 + flow * 0.85);
-			float bubbles = u_reduce > 0.5 ? 0.0 : clamp(
-				hazard_bubble_ring(p + flow * 0.12, 0.30, 6.5, u_seed)
-				+ hazard_bubble_ring(p - flow * 0.12 + 9.3, 0.38, 8.5, u_seed + 4.1),
-				0.0,
-				1.0
-			);
-			float meniscus = 1.0 - smoothstep(0.08, 0.24, rim_band);
+			float surface = px_fbm(p * 2.5 + flow * 0.75);
+			float bubbles = u_reduce > 0.5 ? 0.0 : hazard_bubble_ring(p + flow * 0.10, 0.28, 3.0, u_seed);
+			float meniscus = 1.0 - smoothstep(0.10, 0.32, rim_band);
+			float cool = smoothstep(0.50, 0.98, u_progress) * 0.36;
 			float band1 = step(0.40, surface);
-			float band2 = step(0.62, surface);
-			float heat = clamp(0.18 + band1 * 0.30 + band2 * 0.26 + bubbles * 0.42 - meniscus * 0.55, 0.02, 0.98);
+			float band2 = step(0.64, surface);
+			float heat = clamp(0.18 + band1 * 0.30 + band2 * 0.26 + bubbles * 0.44 - meniscus * 0.62 - cool, 0.02, 0.96);
 			if (u_style >= 0.5 && u_style < 1.5) {
 				float ridge = step(0.64, 1.0 - abs(surface - 0.5) * 3.8);
-				heat = clamp(0.24 + band1 * 0.28 + ridge * 0.44 - meniscus * 0.45, 0.05, 0.98);
+				heat = clamp(0.24 + band1 * 0.28 + ridge * 0.44 - meniscus * 0.48 - cool * 0.5, 0.05, 0.96);
 			}
 			vec3 col = fx_ramp(u_style, heat);
-			outc = vec4(col, 0.92);
+			outc = vec4(col, mix(0.92, 0.68, meniscus));
+		} else if (r <= 1.02 && scorch_band > bayer * 0.60 + evaporate * 0.78 + 0.14) {
+			vec3 halo_col = (u_style >= 0.5 && u_style < 1.5)
+				? vec3(0.118, 0.227, 0.373) // frost rime blend
+				: vec3(0.180, 0.133, 0.184); // scorched obsidian blend
+			outc = vec4(lut_sample(halo_col, u_lut_tex), 0.44 * (1.0 - evaporate));
 		}
 	} else if (u_kind < 2.5) {
 		// HAZ_PRISON: Frost crystalline jaw ring (no cracks)
@@ -225,11 +229,10 @@ void fragment() {
 				float wave_r = clamp(u_progress, 0.05, 1.0) * 0.985;
 				float wave_edge = 1.0 - smoothstep(cell_w * 0.7, cell_w * 1.8, abs(r - wave_r));
 				if (shadowed) {
-					float safe_rim = 1.0 - smoothstep(0.86, 1.0, r);
-					float mask = (0.28 + 0.14 * u_progress) * safe_rim;
-					if (fx_cut(mask, bayer, 0.48)) {
-						vec3 safe_col = lut_sample(vec3(0.118, 0.737, 0.451), u_lut_tex);
-						outc = vec4(safe_col, 0.78);
+					float safe_rim = 1.0 - smoothstep(0.88, 1.0, r);
+					float mask = (0.30 + 0.12 * u_progress) * safe_rim;
+					if (fx_cut(mask, bayer, 0.45)) {
+						outc = vec4(vec3(0.04, 0.05, 0.09), 0.34);
 					}
 				} else {
 					float ripples = step(0.55, 0.5 + 0.5 * sin(r * 26.0 - u_time * (u_reduce > 0.5 ? 0.0 : 9.0)));

@@ -62,7 +62,7 @@ static func _trigger_vitriol_flash(
 			continue
 		if not SimCollision.circles_overlap(ox, oy, aoe_r, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, false, DamageEventPool.KIND_PROC)
 		if world.enemies.alive[e] != 0 and world.enemies.corpse_remain[e] <= 0.0:
 			world.enemies.apply_burn(e, burn_dps, 3.0)
 	var smoke_r: float = float(vf.get("smokeRadius", 75.0))
@@ -90,7 +90,7 @@ static func _trigger_shatter_frost(
 			continue
 		if not SimCollision.circles_overlap(obs.x, obs.y, frost_r, world.enemies.x[e], world.enemies.y[e], world.enemies.radius[e]):
 			continue
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, false, DamageEventPool.KIND_PROC)
 		if world.enemies.alive[e] != 0 and world.enemies.corpse_remain[e] <= 0.0:
 			var is_heavy: bool = world.enemies.role[e] == EnemyPool.ROLE_ELITE or world.enemies.role[e] == EnemyPool.ROLE_BOSS
 			world.enemies.apply_stun(e, freeze_heavy if is_heavy else freeze_normal)

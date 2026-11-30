@@ -423,13 +423,13 @@ static func _attach_cta_lava(button: Button) -> void:
 			if is_instance_valid(fill) and fill.material is ShaderMaterial and fill.size.x >= 4.0 and fill.size.y >= 4.0:
 				(fill.material as ShaderMaterial).set_shader_parameter("u_size", fill.size)
 		)
-		button.mouse_entered.connect(func() -> void: _tween_cta_param(button, fill, "u_hover", 1.0, 0.14))
+		button.mouse_entered.connect(func() -> void: _tween_cta_param(button, fill, "u_hover", 1.0, 0.22))
 		button.mouse_exited.connect(func() -> void:
-			_tween_cta_param(button, fill, "u_hover", 0.0, 0.16)
-			_tween_cta_param(button, fill, "u_pressed", 0.0, 0.10)
+			_tween_cta_param(button, fill, "u_hover", 0.0, 0.24)
+			_tween_cta_param(button, fill, "u_pressed", 0.0, 0.14)
 		)
-		button.button_down.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 1.0, 0.07))
-		button.button_up.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 0.0, 0.12))
+		button.button_down.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 1.0, 0.08))
+		button.button_up.connect(func() -> void: _tween_cta_param(button, fill, "u_pressed", 0.0, 0.14))
 
 
 static func _tween_cta_param(button: Button, fill: ColorRect, param: StringName, target: float, dur: float) -> void:
@@ -438,11 +438,17 @@ static func _tween_cta_param(button: Button, fill: ColorRect, param: StringName,
 	var mat: ShaderMaterial = fill.material as ShaderMaterial
 	if mat == null:
 		return
+	var meta_key: String = "_cta_tw_%s" % String(param)
+	if button.has_meta(meta_key):
+		var prev_v: Variant = button.get_meta(meta_key)
+		if prev_v is Tween and is_instance_valid(prev_v):
+			(prev_v as Tween).kill()
 	var raw: Variant = mat.get_shader_parameter(param)
 	var start_val: float = float(raw) if (typeof(raw) == TYPE_FLOAT or typeof(raw) == TYPE_INT) else 0.0
 	var tw: Tween = button.create_tween()
+	button.set_meta(meta_key, tw)
 	tw.set_ease(Tween.EASE_OUT)
-	tw.set_trans(Tween.TRANS_QUAD)
+	tw.set_trans(Tween.TRANS_SINE)
 	tw.tween_method(func(val: float) -> void:
 		if is_instance_valid(mat):
 			mat.set_shader_parameter(param, val)

@@ -9,6 +9,15 @@ vec2 fx_grid_dim() {
 	return max(floor(u_quad_px / FX_CELL_PX + vec2(0.5)), vec2(8.0));
 }
 
+vec2 fx_grid_dim_capped(float max_cells) {
+	vec2 base = fx_grid_dim();
+	float m = max(base.x, base.y);
+	if (m > max_cells) {
+		base = max(floor(base * (max_cells / m) + vec2(0.5)), vec2(8.0));
+	}
+	return base;
+}
+
 bool fx_cut(float mask, float bayer, float k) {
 	return mask > bayer * k + 0.04;
 }
@@ -100,7 +109,18 @@ vec3 fx_ramp_crit(float heat) {
 	);
 }
 
-// Style selector: 0 = lava, 1 = frost, 2 = acid, 3 = voltaic, 4 = hex, 5 = solar
+vec3 fx_ramp_quicksilver(float heat) {
+	return fx_ramp5(
+		vec3(0.196, 0.200, 0.325), // #323353
+		vec3(0.302, 0.396, 0.706), // #4d65b4
+		vec3(0.302, 0.608, 0.902), // #4d9be6
+		vec3(0.561, 0.827, 1.000), // #8fd3ff
+		vec3(0.780, 0.863, 0.816), // #c7dcd0
+		heat
+	);
+}
+
+// Style selector: 0 = lava, 1 = frost, 2 = acid, 3 = voltaic, 4 = hex, 5 = solar, 6 = quicksilver
 vec3 fx_ramp(float style, float heat) {
 	vec3 col;
 	if (style < 0.5) {
@@ -113,8 +133,10 @@ vec3 fx_ramp(float style, float heat) {
 		col = fx_ramp_voltaic(heat);
 	} else if (style < 4.5) {
 		col = fx_ramp_hex(heat);
-	} else {
+	} else if (style < 5.5) {
 		col = fx_ramp_solar(heat);
+	} else {
+		col = fx_ramp_quicksilver(heat);
 	}
 	return lut_sample(col, u_lut_tex);
 }

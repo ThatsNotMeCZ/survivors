@@ -40,7 +40,7 @@ static func current_objective(world: SimWorld) -> Dictionary:
 	if world.portal_open:
 		return {
 			"kind": &"portal",
-			"pct": 1.0 if world.portal_hold > 0.0 else 0.0,
+			"pct": clampf(world.portal_hold, 0.0, 1.0),
 			"target_x": world.portal_x,
 			"target_y": world.portal_y,
 			"has_target": true,
@@ -397,20 +397,27 @@ static func _step_portal(world: SimWorld, dt: float) -> void:
 		open_stage_portals(world)
 	if not world.portal_open or world.portals.is_empty():
 		return
-	var in_any: bool = false
+	var hold_need: float = maxf(0.1, float(world.catalog.loop.get("portalHold", 1.0)))
+	var max_hold_pct: float = 0.0
 	for i: int in world.portals.size():
 		var portal: Dictionary = world.portals[i]
 		var px: float = float(portal.get("x", 0.0))
 		var py: float = float(portal.get("y", 0.0))
 		var pr: float = float(portal.get("radius", float(world.catalog.loop.get("portalRadius", 70.0))))
 		var dist: float = sqrt((world.player.x - px) ** 2.0 + (world.player.y - py) ** 2.0)
-		portal["hold"] = 0.0
-		if dist <= pr:
-			in_any = true
-			if world.interact_pressed and world.player.hp > 0.0:
+		var hold_v: float = float(portal.get("hold", 0.0))
+		if dist <= pr and world.player.hp > 0.0 and world.interact_held:
+			hold_v = minf(hold_need, hold_v + dt)
+			portal["hold"] = hold_v
+			if hold_v >= hold_need:
+				world.portal_hold = 1.0
 				_activate_portal(world, portal)
 				return
-	world.portal_hold = 1.0 if in_any else 0.0
+		else:
+			hold_v = maxf(0.0, hold_v - dt * 1.8)
+			portal["hold"] = hold_v
+		max_hold_pct = maxf(max_hold_pct, clampf(hold_v / hold_need, 0.0, 1.0))
+	world.portal_hold = max_hold_pct
 
 
 static func _activate_portal(world: SimWorld, portal: Dictionary) -> void:

@@ -85,7 +85,7 @@ static func _player_enemies(world: SimWorld) -> void:
 
 static func _hold_melee(world: SimWorld, index: int) -> void:
 	var enemies: EnemyPool = world.enemies
-	if enemies.root_remain[index] > 0.0:
+	if enemies.root_remain[index] > 0.0 or enemies.windup[index] > 0.0 or enemies.attack_remain[index] > 0.0:
 		return
 	var hold: float = SimEnemies.chase_attack_range(enemies.radius[index], world.player.radius)
 	var dx: float = world.player.x - enemies.x[index]

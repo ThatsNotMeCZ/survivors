@@ -6,6 +6,7 @@ const IMPACT_CAP: int = 12
 const VOL_EXP_CAP: int = 12
 const GEYSER_CAP: int = 12
 const ARC_CAP: int = 16
+const DEATH_GHOST_CAP: int = 48
 const CLEAVE_TAIL_DUR: float = 0.45
 const DASH_GHOST_CD: float = 0.04
 const MOVE_GHOST_CD: float = 0.055
@@ -66,6 +67,8 @@ var _zone_sprites: Array[Sprite2D] = []
 var _zone_mats: Array[Dictionary] = []
 var _portal_sprites: Array[Sprite2D] = []
 var _portal_mats: Array[ShaderMaterial] = []
+var _seal_tether_sprites: Array[Sprite2D] = []
+var _seal_tether_mats: Array[ShaderMaterial] = []
 var _lore_sprites: Array[Sprite2D] = []
 var _lore_glows: Array[Sprite2D] = []
 var _ghosts: Array[Sprite2D] = []
@@ -105,6 +108,33 @@ var _enemy_last_y: PackedFloat32Array = PackedFloat32Array()
 var _enemy_anim: PackedStringArray = PackedStringArray()
 var _enemy_anim_t0: PackedFloat32Array = PackedFloat32Array()
 var _enemy_windup: PackedFloat32Array = PackedFloat32Array()
+var _enemy_prev_alive: PackedByteArray = PackedByteArray()
+var _enemy_prev_role: PackedByteArray = PackedByteArray()
+var _enemy_prev_def: PackedStringArray = PackedStringArray()
+var _enemy_prev_x: PackedFloat32Array = PackedFloat32Array()
+var _enemy_prev_y: PackedFloat32Array = PackedFloat32Array()
+var _enemy_prev_rad: PackedFloat32Array = PackedFloat32Array()
+var _enemy_prev_flip: PackedByteArray = PackedByteArray()
+var _enemy_prev_tex: Array[Texture2D] = []
+var _enemy_prev_mod: Array[Color] = []
+var _prev_sync_run_time: float = -1.0
+var _death_sprites: Array[Sprite2D] = []
+var _death_mats: Array[ShaderMaterial] = []
+var _death_life: PackedFloat32Array = PackedFloat32Array()
+var _death_max: PackedFloat32Array = PackedFloat32Array()
+var _death_base_pos: PackedVector2Array = PackedVector2Array()
+var _death_vel: PackedVector2Array = PackedVector2Array()
+var _death_base_scale: PackedVector2Array = PackedVector2Array()
+var _death_is_boss: PackedByteArray = PackedByteArray()
+var _death_style: PackedFloat32Array = PackedFloat32Array()
+var _death_seed: PackedFloat32Array = PackedFloat32Array()
+var _death_spark_cd: PackedFloat32Array = PackedFloat32Array()
+var _death_cursor: int = 0
+var _boss_death_ring: Sprite2D
+var _mat_boss_death_ring: ShaderMaterial
+var _boss_death_ring_life: float = 0.0
+var _boss_death_ring_max: float = 1.1
+var _boss_death_ring_style: float = 0.0
 var _shake: float = 0.0
 var _hurt_flash: float = 0.0
 var _hurt_mat: ShaderMaterial
@@ -347,6 +377,33 @@ func _ready() -> void:
 		s.visible = false
 		world_root.add_child(s)
 		_sparks.append(s)
+	_death_life.resize(DEATH_GHOST_CAP)
+	_death_max.resize(DEATH_GHOST_CAP)
+	_death_base_pos.resize(DEATH_GHOST_CAP)
+	_death_vel.resize(DEATH_GHOST_CAP)
+	_death_base_scale.resize(DEATH_GHOST_CAP)
+	_death_is_boss.resize(DEATH_GHOST_CAP)
+	_death_style.resize(DEATH_GHOST_CAP)
+	_death_seed.resize(DEATH_GHOST_CAP)
+	_death_spark_cd.resize(DEATH_GHOST_CAP)
+	for _d: int in DEATH_GHOST_CAP:
+		var dspr := Sprite2D.new()
+		dspr.z_index = 4
+		dspr.visible = false
+		dspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var dmat: ShaderMaterial = _mat_lut("res://assets/shaders/entity_death.gdshader")
+		dspr.material = dmat
+		world_root.add_child(dspr)
+		_death_sprites.append(dspr)
+		_death_mats.append(dmat)
+	_boss_death_ring = Sprite2D.new()
+	_boss_death_ring.z_index = 6
+	_boss_death_ring.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_death_ring.texture = _placeholder(Color.WHITE, 64)
+	_mat_boss_death_ring = _mat_lut("res://assets/shaders/boss_emerge.gdshader")
+	_boss_death_ring.material = _mat_boss_death_ring
+	_boss_death_ring.visible = false
+	world_root.add_child(_boss_death_ring)
 	_init_gem_layers()
 
 
@@ -393,8 +450,12 @@ func _process(dt: float) -> void:
 	if not app.is_sim_paused():
 		var mouse: Vector2 = get_global_mouse_position()
 		var frame: InputFrame = DeviceMap.read_frame(0, mouse)
-		_last_move_x = frame.move_x
-		_last_move_y = frame.move_y
+		if app.world.dying or app.world.player.hp <= 0.0:
+			_last_move_x = 0.0
+			_last_move_y = 0.0
+		else:
+			_last_move_x = frame.move_x
+			_last_move_y = frame.move_y
 		var frames: Array[InputFrame] = [frame]
 		app.world.step(frames, dt)
 		_consume_fx(app)
@@ -426,6 +487,9 @@ func _sync(world: SimWorld, dt: float, reduce_vfx: bool, screenshake: bool) -> v
 	var stage_id: String = String(stage.get("id", ""))
 	var biome: String = ArenaBiome.from_stage(stage_id)
 	var theme: String = ArenaBiome.theme_from_stage(stage_id)
+	if world.stage_gen != _last_stage_gen or world.run_time < _prev_sync_run_time:
+		_clear_death_fx()
+	_prev_sync_run_time = world.run_time
 	if world.stage_gen != _last_stage_gen:
 		_last_stage_gen = world.stage_gen
 		_apply_stage_art(world, theme)
@@ -449,8 +513,12 @@ func _sync(world: SimWorld, dt: float, reduce_vfx: bool, screenshake: bool) -> v
 	_sync_circle(world, stage_id, biome, theme, dt, reduce_vfx)
 	_sync_portal(world, reduce_vfx)
 	_sync_obstacles(world, biome, theme, reduce_vfx)
+	_sync_seal_tethers(world, reduce_vfx)
+	_detect_enemy_deaths(world, reduce_vfx, screenshake)
 	_sync_fodder(world)
 	_sync_elites(world, reduce_vfx)
+	_record_enemy_snapshots(world)
+	_step_death_fx(dt, world.run_time, reduce_vfx)
 	_sync_cleave_fx(world, dt, reduce_vfx)
 	_sync_projectiles(world, biome, reduce_vfx)
 	_sync_zones(world, reduce_vfx)
@@ -515,7 +583,7 @@ func _sync_player(world: SimWorld, dt: float, biome: String, reduce_vfx: bool) -
 	if moving and world.player.dash_remain <= 0.0:
 		_walk_phase += dt * 8.0
 	var bob: float = sin(_walk_phase) * 1.5 if moving else 0.0
-	if absf(_last_move_x) >= absf(_last_move_y) and not is_zero_approx(_last_move_x):
+	if not dead and absf(_last_move_x) >= absf(_last_move_y) and not is_zero_approx(_last_move_x):
 		_last_facing_left = _last_move_x < 0.0
 	var ptex: Texture2D = UiAtlas.entity_frame(sid, "dead" if dead else ("walk" if moving else "idle"), 0.0 if dead else world.run_time)
 	if ptex != null:
@@ -612,6 +680,7 @@ func _sync_circle(
 			_mat_ritual_ring.set_shader_parameter("u_tier", _smooth_ritual_tier)
 			_mat_ritual_ring.set_shader_parameter("u_active", active_v)
 			_mat_ritual_ring.set_shader_parameter("u_style", style)
+			_mat_ritual_ring.set_shader_parameter("u_grid_px", 64.0)
 			_mat_ritual_ring.set_shader_parameter("u_tier_pulse", 0.0 if reduce_vfx else tier_pulse_v)
 			_mat_ritual_ring.set_shader_parameter("u_use_custom_palette", 1.0)
 			_mat_ritual_ring.set_shader_parameter("u_col_dim", pal["deep"])
@@ -729,7 +798,7 @@ func _sync_obstacles(world: SimWorld, biome: String, theme: String, reduce_vfx: 
 		_obstacle_sprites.append(spr)
 		_obs_mats.append({})
 		var glow := Sprite2D.new()
-		glow.texture = _radial(Color(1.0, 0.55, 0.15, 0.35), 32)
+		glow.texture = _glow_tex if _glow_tex != null else _radial(Color.WHITE, 32)
 		glow.z_index = 1
 		glow.visible = false
 		world_root.add_child(glow)
@@ -1005,12 +1074,31 @@ func _sync_hazard_obstacle(
 	var is_frozen: bool = obs.sub_kind == "frozen"
 	var timed: bool = obs.timer > 0.0
 	if is_frozen or timed:
-		spr.remove_meta("env_id")
-		spr.texture = _placeholder(Color.WHITE, 64)
-		var diam: float = maxf(24.0, obs.radius * 2.0)
-		spr.scale = Vector2(diam / 64.0, diam / 64.0)
 		var mat: ShaderMaterial = _slot_mat(_obs_mats, slot, "miasma", "res://assets/shaders/miasma_pool.gdshader", true)
 		spr.material = mat
+		var diam: float = maxf(24.0, obs.radius * 2.0)
+		var has_frozen_tex: bool = false
+		if is_frozen and not timed:
+			var f_env_id: String = ArenaBiome.env_id(theme, "hazard-%d" % hazard_frame)
+			if not UiAtlas.env_has(f_env_id):
+				f_env_id = ArenaBiome.env_id(theme, "hazard-0")
+			has_frozen_tex = UiAtlas.env_has(f_env_id)
+			if has_frozen_tex:
+				if str(spr.get_meta("env_id", "")) != f_env_id:
+					spr.set_meta("env_id", f_env_id)
+					var f_img: ImageTexture = UiAtlas.env_image(f_env_id)
+					spr.texture = f_img if f_img != null else UiAtlas.env_frame(f_env_id)
+				var ftw: float = maxf(1.0, float(spr.texture.get_width())) if spr.texture != null else 64.0
+				var fth: float = maxf(1.0, float(spr.texture.get_height())) if spr.texture != null else 64.0
+				spr.scale = Vector2(diam / ftw, diam / fth)
+			else:
+				spr.remove_meta("env_id")
+				spr.texture = _placeholder(Color.WHITE, 64)
+				spr.scale = Vector2(diam / 64.0, diam / 64.0)
+		else:
+			spr.remove_meta("env_id")
+			spr.texture = _placeholder(Color.WHITE, 64)
+			spr.scale = Vector2(diam / 64.0, diam / 64.0)
 		var prog: float = 0.0
 		if is_frozen:
 			prog = 1.0 - clampf(obs.reaction_cooldown / 4.0, 0.0, 1.0)
@@ -1021,7 +1109,7 @@ func _sync_hazard_obstacle(
 			mat.set_shader_parameter("u_time", world.run_time)
 			mat.set_shader_parameter("u_progress", prog)
 			mat.set_shader_parameter("u_seed", float(slot + 1) * 11.13)
-			mat.set_shader_parameter("u_has_tex", 0.0)
+			mat.set_shader_parameter("u_has_tex", 1.0 if has_frozen_tex else 0.0)
 			mat.set_shader_parameter("u_quad_px", Vector2(diam, diam))
 			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
 		return
@@ -1074,12 +1162,12 @@ func _sync_volatile_obstacle(
 	if primed:
 		var wobble: float = sin(run_time * 36.0 + float(obs.id))
 		spr.scale = Vector2(1.0 + 0.16 * wobble, 1.0 - 0.12 * wobble)
-		glow.modulate = Color(1.0, 0.35, 0.15, 0.55 + 0.25 * absf(wobble))
+		glow.modulate = Color(1.0, 0.28, 0.08, 0.24 + 0.10 * absf(wobble))
 		glow.scale = Vector2(4.2, 4.2)
 		if int(floor(run_time * 18.0)) % 2 == 0:
 			spr.modulate = Color(1.55, 1.18, 0.72)
 	else:
-		glow.modulate = Color(1.0, 0.85, 0.3, 0.22)
+		glow.modulate = Color(1.0, 0.48, 0.10, 0.12)
 		glow.scale = Vector2(1.6, 1.6)
 
 
@@ -1105,9 +1193,9 @@ func _sync_rift_pillar_obstacle(
 	glow.visible = not reduce_vfx and obs.state != &"cleared"
 	if glow.visible:
 		glow.position = Vector2(obs.x, obs.y - 26.0)
-		var pulse: float = 0.34 + 0.14 * sin(run_time * 5.0)
+		var pulse: float = 0.44 + 0.16 * sin(run_time * 5.0)
 		glow.modulate = Color(gcol.r, gcol.g, gcol.b, pulse)
-		glow.scale = Vector2(2.8, 2.8) if obs.state == &"rift_open" else Vector2(1.9, 1.9)
+		glow.scale = Vector2(3.0, 3.0) if obs.state == &"rift_open" else Vector2(2.2, 2.2)
 
 
 func _sync_seal_anchor_obstacle(
@@ -1126,8 +1214,60 @@ func _sync_seal_anchor_obstacle(
 	glow.visible = not reduce_vfx and intact
 	if glow.visible:
 		glow.position = Vector2(obs.x, obs.y)
-		glow.modulate = Color(0.47, 1.0, 1.0, 0.32 + 0.10 * sin(run_time * 6.0))
-		glow.scale = Vector2(1.3, 1.3)
+		glow.modulate = Color(0.47, 1.0, 1.0, 0.52 + 0.18 * sin(run_time * 5.5))
+		glow.scale = Vector2(1.75, 1.75)
+
+
+func _sync_seal_tethers(world: SimWorld, reduce_vfx: bool) -> void:
+	if world.obstacles == null:
+		for tspr: Sprite2D in _seal_tether_sprites:
+			tspr.visible = false
+		return
+	var pairs: Array[Dictionary] = []
+	for i: int in world.obstacles.cap:
+		if world.obstacles.alive[i] == 0:
+			continue
+		var anc: SimObstacle = world.obstacles.items[i]
+		if anc.type != &"seal_anchor" or anc.state != &"intact":
+			continue
+		var pillar: SimObstacle = _find_obstacle_by_id(world, anc.parent_id)
+		if pillar == null or pillar.state != &"sealed":
+			continue
+		pairs.append({
+			"from": Vector2(anc.x, anc.y - 6.0),
+			"to": Vector2(pillar.x, pillar.y - 24.0),
+			"seed": float(anc.id) * 2.13,
+		})
+	while _seal_tether_sprites.size() < pairs.size():
+		var spr := Sprite2D.new()
+		spr.texture = _placeholder(Color.WHITE, 64)
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.z_index = 4
+		spr.visible = false
+		var mat: ShaderMaterial = _mat_lut("res://assets/shaders/rift_seal_tether.gdshader")
+		spr.material = mat
+		world_root.add_child(spr)
+		_seal_tether_sprites.append(spr)
+		_seal_tether_mats.append(mat)
+	for i: int in pairs.size():
+		var p0: Vector2 = pairs[i]["from"]
+		var p1: Vector2 = pairs[i]["to"]
+		var delta: Vector2 = p1 - p0
+		var dist: float = maxf(16.0, delta.length())
+		var spr: Sprite2D = _seal_tether_sprites[i]
+		spr.visible = true
+		spr.position = (p0 + p1) * 0.5
+		spr.rotation = atan2(delta.y, delta.x)
+		spr.scale = Vector2(dist / 64.0, 24.0 / 64.0)
+		var mat: ShaderMaterial = _seal_tether_mats[i]
+		if mat != null:
+			mat.set_shader_parameter("u_time", world.run_time)
+			mat.set_shader_parameter("u_seed", float(pairs[i]["seed"]))
+			mat.set_shader_parameter("u_color", Vector3(0.467, 1.0, 1.0))
+			mat.set_shader_parameter("u_quad_px", Vector2(dist, 24.0))
+			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+	for i: int in range(pairs.size(), _seal_tether_sprites.size()):
+		_seal_tether_sprites[i].visible = false
 
 
 func _sync_prop_obstacle(
@@ -1387,13 +1527,213 @@ func _sync_elites(world: SimWorld, reduce_vfx: bool) -> void:
 
 
 func _boss_emerge_style(def_id: String) -> float:
-	if def_id == "frost-sovereign" or def_id == "frost-emperor":
+	if def_id == "frost-sovereign" or def_id == "frost-emperor" or def_id.begins_with("frost-"):
 		return 1.0
-	if def_id == "viridian-alchemist":
+	if def_id == "viridian-alchemist" or def_id.begins_with("putrid-") or def_id.begins_with("acid-") or def_id.begins_with("noxious-"):
 		return 2.0
-	if def_id == "voltaic-regent":
+	if def_id == "voltaic-regent" or def_id == "astral-watcher" or def_id.begins_with("aether-"):
 		return 3.0
 	return 0.0
+
+
+func _clear_death_fx() -> void:
+	for i: int in _enemy_prev_alive.size():
+		_enemy_prev_alive[i] = 0
+		if i < _enemy_prev_tex.size():
+			_enemy_prev_tex[i] = null
+	for i: int in DEATH_GHOST_CAP:
+		_death_life[i] = 0.0
+		if i < _death_sprites.size():
+			_death_sprites[i].visible = false
+	_boss_death_ring_life = 0.0
+	if _boss_death_ring != null:
+		_boss_death_ring.visible = false
+
+
+func _detect_enemy_deaths(world: SimWorld, reduce_vfx: bool, screenshake: bool) -> void:
+	var cap: int = world.enemies.cap
+	if _enemy_prev_alive.size() < cap:
+		_enemy_prev_alive.resize(cap)
+		_enemy_prev_role.resize(cap)
+		_enemy_prev_def.resize(cap)
+		_enemy_prev_x.resize(cap)
+		_enemy_prev_y.resize(cap)
+		_enemy_prev_rad.resize(cap)
+		_enemy_prev_flip.resize(cap)
+		while _enemy_prev_tex.size() < cap:
+			_enemy_prev_tex.append(null)
+			_enemy_prev_mod.append(Color.WHITE)
+	for i: int in cap:
+		if _enemy_prev_alive[i] != 0 and world.enemies.alive[i] == 0:
+			var role_v: int = int(_enemy_prev_role[i])
+			var def_id: String = _enemy_prev_def[i]
+			var px: float = _enemy_prev_x[i]
+			var py: float = _enemy_prev_y[i]
+			var rad: float = maxf(12.0, _enemy_prev_rad[i])
+			var flip_l: bool = _enemy_prev_flip[i] != 0
+			var tex: Texture2D = _enemy_prev_tex[i]
+			var mod: Color = _enemy_prev_mod[i]
+			var style: float = _boss_emerge_style(def_id)
+			var is_boss: bool = role_v == EnemyPool.ROLE_BOSS
+			var is_elite: bool = role_v == EnemyPool.ROLE_ELITE
+			if tex != null:
+				var dur: float = 1.45 if is_boss else (0.58 if is_elite else 0.38)
+				var away := Vector2(px - world.player.x, py - world.player.y)
+				if away.length_squared() < 1.0:
+					away = Vector2.RIGHT
+				else:
+					away = away.normalized()
+				var drift: float = 0.0 if is_boss else (30.0 if is_elite else 45.0)
+				_spawn_death_ghost(tex, Vector2(px, py), away * drift, flip_l, mod, dur, style, is_boss, float(i + 1) * 7.31)
+			if is_boss:
+				if not reduce_vfx and _boss_death_ring != null:
+					_boss_death_ring_max = 1.10
+					_boss_death_ring_life = 1.10
+					_boss_death_ring_style = style
+					var span_d: float = maxf(rad * 4.2, 160.0)
+					_boss_death_ring.position = Vector2(px, py)
+					_boss_death_ring.scale = Vector2(span_d / 64.0, span_d / 64.0)
+					_boss_death_ring.visible = true
+					if _mat_boss_death_ring != null:
+						_mat_boss_death_ring.set_shader_parameter("u_progress", 0.0)
+						_mat_boss_death_ring.set_shader_parameter("u_time", world.run_time)
+						_mat_boss_death_ring.set_shader_parameter("u_style", style)
+						_mat_boss_death_ring.set_shader_parameter("u_reduce", 0.0)
+				if not reduce_vfx:
+					for k: int in 6:
+						var ang: float = (float(k) / 6.0) * TAU
+						_spawn_spark(px + cos(ang) * rad * 0.65, py + sin(ang) * rad * 0.65, FxIds.DEATH, 0)
+				if screenshake and not reduce_vfx:
+					_shake = maxf(_shake, 11.0)
+			elif is_elite and not reduce_vfx:
+				for k: int in 3:
+					var ang: float = (float(k) / 3.0) * TAU + float(i) * 0.7
+					_spawn_spark(px + cos(ang) * rad * 0.45, py + sin(ang) * rad * 0.45, FxIds.DEATH, 0)
+				if screenshake:
+					_shake = maxf(_shake, 3.5)
+
+
+func _record_enemy_snapshots(world: SimWorld) -> void:
+	var cap: int = world.enemies.cap
+	if _enemy_prev_alive.size() < cap:
+		return
+	var elite_slot: int = 0
+	for i: int in cap:
+		if world.enemies.alive[i] == 0:
+			_enemy_prev_alive[i] = 0
+			continue
+		var role_v: int = world.enemies.role[i]
+		_enemy_prev_alive[i] = 1
+		_enemy_prev_role[i] = role_v
+		_enemy_prev_def[i] = world.enemies.def_id[i]
+		_enemy_prev_x[i] = world.enemies.x[i]
+		_enemy_prev_y[i] = world.enemies.y[i]
+		_enemy_prev_rad[i] = world.enemies.radius[i]
+		_enemy_prev_flip[i] = 1 if world.enemies.facing[i] == 255 else 0
+		if role_v == EnemyPool.ROLE_FODDER:
+			if i < _fodder_sprites.size():
+				_enemy_prev_tex[i] = _fodder_sprites[i].texture
+				_enemy_prev_mod[i] = _fodder_sprites[i].modulate
+		else:
+			if elite_slot < _elite_sprites.size():
+				_enemy_prev_tex[i] = _elite_sprites[elite_slot].texture
+				_enemy_prev_mod[i] = _elite_sprites[elite_slot].modulate
+			elite_slot += 1
+
+
+func _spawn_death_ghost(
+	tex: Texture2D,
+	pos: Vector2,
+	vel: Vector2,
+	flip_l: bool,
+	mod: Color,
+	duration: float,
+	style: float,
+	is_boss: bool,
+	seed_v: float,
+) -> void:
+	var slot: int = -1
+	for i: int in DEATH_GHOST_CAP:
+		if _death_life[i] <= 0.0:
+			slot = i
+			break
+	if slot < 0:
+		# Recycle an active non-boss slot first so boss death dissolves never get cut short.
+		for _step: int in DEATH_GHOST_CAP:
+			var cand: int = (_death_cursor + _step) % DEATH_GHOST_CAP
+			if _death_is_boss[cand] == 0:
+				slot = cand
+				_death_cursor = (cand + 1) % DEATH_GHOST_CAP
+				break
+		if slot < 0:
+			slot = _death_cursor
+			_death_cursor = (slot + 1) % DEATH_GHOST_CAP
+	_death_life[slot] = duration
+	_death_max[slot] = duration
+	_death_base_pos[slot] = pos
+	_death_vel[slot] = vel
+	_death_base_scale[slot] = Vector2.ONE
+	_death_is_boss[slot] = 1 if is_boss else 0
+	_death_style[slot] = style
+	_death_seed[slot] = seed_v
+	_death_spark_cd[slot] = 0.14 if is_boss else 99.0
+	var spr: Sprite2D = _death_sprites[slot]
+	spr.texture = tex
+	spr.position = pos
+	spr.flip_h = flip_l
+	spr.modulate = mod
+	spr.scale = Vector2.ONE
+	spr.z_index = 6 if is_boss else 4
+	spr.visible = true
+
+
+func _step_death_fx(dt: float, run_time: float, reduce_vfx: bool) -> void:
+	for i: int in DEATH_GHOST_CAP:
+		if _death_life[i] <= 0.0:
+			continue
+		_death_life[i] = maxf(0.0, _death_life[i] - dt)
+		var spr: Sprite2D = _death_sprites[i]
+		if _death_life[i] <= 0.0:
+			spr.visible = false
+			continue
+		var dur: float = maxf(_death_max[i], 0.001)
+		var prog: float = 1.0 - clampf(_death_life[i] / dur, 0.0, 1.0)
+		var elapsed: float = dur - _death_life[i]
+		spr.position = _death_base_pos[i] + _death_vel[i] * elapsed * (1.0 - 0.5 * prog)
+		var is_boss: bool = _death_is_boss[i] != 0
+		if not reduce_vfx:
+			if is_boss:
+				var pulse_s: float = 1.0 + sin(prog * PI) * 0.08
+				spr.scale = Vector2(pulse_s, pulse_s)
+				_death_spark_cd[i] -= dt
+				if _death_spark_cd[i] <= 0.0 and prog < 0.85:
+					_death_spark_cd[i] = 0.14
+					var ang: float = run_time * 9.3 + _death_seed[i] + prog * 12.0
+					var rad_o: float = 26.0 * (1.0 - prog * 0.5)
+					_spawn_spark(spr.position.x + cos(ang) * rad_o, spr.position.y + sin(ang) * rad_o - prog * 18.0, FxIds.DEATH, 0)
+			else:
+				var pop_s: float = 1.0 + (1.0 - prog) * 0.12 if prog < 0.2 else 1.0
+				spr.scale = Vector2(pop_s, pop_s)
+		var mat: ShaderMaterial = _death_mats[i]
+		if mat != null:
+			mat.set_shader_parameter("u_progress", prog)
+			mat.set_shader_parameter("u_style", _death_style[i])
+			mat.set_shader_parameter("u_is_boss", 1.0 if is_boss else 0.0)
+			mat.set_shader_parameter("u_seed", _death_seed[i])
+			mat.set_shader_parameter("u_time", run_time)
+			mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
+	if _boss_death_ring_life > 0.0 and _boss_death_ring != null:
+		_boss_death_ring_life = maxf(0.0, _boss_death_ring_life - dt)
+		if _boss_death_ring_life <= 0.0 or reduce_vfx:
+			_boss_death_ring.visible = false
+		else:
+			var r_prog: float = 1.0 - clampf(_boss_death_ring_life / maxf(_boss_death_ring_max, 0.001), 0.0, 1.0)
+			_boss_death_ring.visible = true
+			if _mat_boss_death_ring != null:
+				_mat_boss_death_ring.set_shader_parameter("u_progress", r_prog)
+				_mat_boss_death_ring.set_shader_parameter("u_time", run_time)
+				_mat_boss_death_ring.set_shader_parameter("u_style", _boss_death_ring_style)
+				_mat_boss_death_ring.set_shader_parameter("u_reduce", 0.0)
 
 
 func _sync_cleave_fx(world: SimWorld, dt: float, reduce_vfx: bool) -> void:
@@ -1746,11 +2086,12 @@ func _sync_zones(world: SimWorld, reduce_vfx: bool) -> void:
 			spr.material = sm_ice
 			spr.texture = _placeholder(Color.WHITE, 64)
 			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
-			var span_f: float = maxf(world.zones.radius[i] * 2.0, 32.0)
+			var span_f: float = maxf(world.zones.radius[i] * 2.35, 40.0)
 			spr.scale = Vector2(span_f / 64.0, span_f / 64.0)
-			spr.z_index = 1
+			spr.z_index = 0
+			spr.modulate = Color.WHITE
 			if sm_ice != null:
-				sm_ice.set_shader_parameter("u_kind", 2.0)
+				sm_ice.set_shader_parameter("u_kind", 4.0)
 				sm_ice.set_shader_parameter("u_time", world.run_time)
 				sm_ice.set_shader_parameter("u_progress", progress)
 				sm_ice.set_shader_parameter("u_seed", float(i + 1) * 3.1)
@@ -1782,29 +2123,37 @@ func _sync_zones(world: SimWorld, reduce_vfx: bool) -> void:
 			spr.z_index = 2
 			spr.modulate = Color(1.0, 1.0, 1.0, 0.92 if world.zones.remain[i] > 0.6 else 0.5)
 		elif k == ZonePool.ZONE_PHOSPHOR_BLAST:
-			# Brief 0.20s priming spark on the corpse (no shockwave — the single detonation plays on FxIds.PHOSPHOR_BLAST).
-			spr.material = null
-			spr.texture = _glow_tex
+			# Crisp pixelated priming reticle on the corpse (single detonation plays on FxIds.PHOSPHOR_BLAST).
+			var pm: ShaderMaterial = _slot_mat(_zone_mats, i, "impact", "res://assets/shaders/skill_impact.gdshader", true)
+			spr.material = pm
+			spr.texture = _placeholder(Color.WHITE, 64)
 			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
-			var prime_scale: float = lerpf(1.05, 0.35, clampf(progress, 0.0, 1.0))
-			spr.scale = Vector2(prime_scale, prime_scale)
+			var p_span: float = 36.0
+			spr.scale = Vector2(p_span / 64.0, p_span / 64.0)
 			spr.z_index = 3
-			var prime_col: Color = Color("f79617").lerp(Color("ffffff"), clampf(progress, 0.0, 1.0))
-			spr.modulate = Color(prime_col.r, prime_col.g, prime_col.b, 0.88 if not reduce_vfx else 0.55)
+			spr.modulate = Color.WHITE
+			if pm != null:
+				pm.set_shader_parameter("u_time", world.run_time)
+				pm.set_shader_parameter("u_progress", progress)
+				pm.set_shader_parameter("u_kind", 6.0)
+				pm.set_shader_parameter("u_style", 0.0)
+				pm.set_shader_parameter("u_is_crit", 0.0)
+				pm.set_shader_parameter("u_seed", float(i + 1) * 3.71)
+				pm.set_shader_parameter("u_quad_px", Vector2(p_span, p_span))
+				pm.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
 		else:
 			var im: ShaderMaterial = _slot_mat(_zone_mats, i, "impact", "res://assets/shaders/skill_impact.gdshader", true)
 			spr.material = im
-			spr.texture = _fx_texture("skill-crucible-cull")
-			if spr.texture == null:
-				spr.texture = _placeholder(Color(1, 1, 1, 1), 64)
+			spr.texture = _placeholder(Color.WHITE, 64)
 			spr.position = Vector2(world.zones.x[i], world.zones.y[i])
 			var rad: float = maxf(world.zones.radius[i] * 2.0, 24.0)
-			var tw2: float = float(spr.texture.get_width())
-			spr.scale = Vector2(rad / maxf(tw2, 1.0), rad / maxf(tw2, 1.0))
+			spr.scale = Vector2(rad / 64.0, rad / 64.0)
 			if im != null:
 				im.set_shader_parameter("u_time", world.run_time)
 				im.set_shader_parameter("u_progress", progress)
-				im.set_shader_parameter("u_kind", 1.0)
+				im.set_shader_parameter("u_kind", 6.0)
+				im.set_shader_parameter("u_style", 0.0)
+				im.set_shader_parameter("u_is_crit", 0.0)
 				im.set_shader_parameter("u_seed", float(i + 1) * 5.13)
 				im.set_shader_parameter("u_quad_px", Vector2(rad, rad))
 				im.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
@@ -1876,7 +2225,7 @@ func _sync_hazards(world: SimWorld, reduce_vfx: bool) -> void:
 				hm.set_shader_parameter("u_quad_px", Vector2(diam_h, diam_h))
 				hm.set_shader_parameter("u_reduce", vreduce)
 				if hkind == BossHazardPool.HAZ_PULSE:
-					var pillars: Array[Projection] = _pulse_pillar_projections(world, world.boss_hazards.x[i], world.boss_hazards.y[i])
+					var pillars: Array[Projection] = _pulse_pillar_projections(world, world.boss_hazards.x[i], world.boss_hazards.y[i], world.boss_hazards.radius[i])
 					hm.set_shader_parameter("u_pillars0", pillars[0])
 					hm.set_shader_parameter("u_pillars1", pillars[1])
 					hm.set_shader_parameter("u_pillars2", pillars[2])
@@ -2006,21 +2355,35 @@ func _sync_boss_dash_telegraph(world: SimWorld, reduce_vfx: bool) -> void:
 		_dash_tele_ring_mat.set_shader_parameter("u_reduce", 1.0 if reduce_vfx else 0.0)
 
 
-func _pulse_pillar_projections(world: SimWorld, px: float, py: float) -> Array[Projection]:
+func _pulse_pillar_projections(world: SimWorld, px: float, py: float, pulse_radius: float) -> Array[Projection]:
 	var zero := Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO)
 	var mats: Array[Projection] = [zero, zero, zero, zero]
-	var slot: int = 0
+	var candidates: Array[Dictionary] = []
 	for i: int in world.obstacles.cap:
-		if slot >= 16:
-			break
 		if world.obstacles.alive[i] == 0:
 			continue
 		var obs: SimObstacle = world.obstacles.items[i]
 		if not SimObstacles.blocks_los(world, obs):
 			continue
+		var ox: float = obs.x - px
+		var oy: float = obs.y - py
+		var cover_r: float = obs.radius + EnemyPool.PILLAR_COVER_EXTRA_RADIUS
+		var max_dist: float = pulse_radius + cover_r
+		var dist_sq: float = ox * ox + oy * oy
+		if dist_sq > max_dist * max_dist:
+			continue
+		candidates.append({
+			"dist_sq": dist_sq,
+			"vec": Vector4(ox, oy, cover_r, 1.0),
+		})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["dist_sq"]) < float(b["dist_sq"])
+	)
+	var count: int = mini(16, candidates.size())
+	for slot: int in count:
 		var mat_i: int = slot >> 2
 		var col: int = slot & 3
-		var v := Vector4(obs.x - px, obs.y - py, obs.radius + EnemyPool.PILLAR_COVER_EXTRA_RADIUS, 1.0)
+		var v: Vector4 = candidates[slot]["vec"]
 		var mat: Projection = mats[mat_i]
 		match col:
 			0:
@@ -2032,7 +2395,6 @@ func _pulse_pillar_projections(world: SimWorld, px: float, py: float) -> Array[P
 			_:
 				mat.w = v
 		mats[mat_i] = mat
-		slot += 1
 	return mats
 
 
@@ -2159,7 +2521,6 @@ func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 	var geode_dur: float = maxf(float(DictUtil.d(world.catalog.loop, "mercuryGeode").get("collapseDuration", 12.0)), 0.001)
 	var mono_cfg: Dictionary = DictUtil.d(world.catalog.obstacles, "sealedMonolith")
 	var mb_delay: float = maxf(0.01, float(mono_cfg.get("miniBossSpawnDelay", 9.0)))
-	var ppos := Vector2(world.player.x, world.player.y)
 	for i: int in world.obstacles.cap:
 		if world.obstacles.alive[i] == 0:
 			continue
@@ -2169,19 +2530,8 @@ func _draw_obstacle_telegraphs(world: SimWorld, flash: bool) -> void:
 			var frac: float = clampf(obs.collapse_timer / geode_dur, 0.0, 1.0)
 			var gcol := Color("ff5533") if obs.collapse_timer < 4.0 and flash else Color("7ad4ff")
 			draw_arc(opos, obs.radius + 8.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 20, gcol, 2.0)
-		elif obs.type == &"seal_anchor" and obs.state == &"intact" and ppos.distance_to(opos) <= 450.0:
-			var pillar: SimObstacle = _find_obstacle_by_id(world, obs.parent_id)
-			if pillar != null and pillar.state == &"sealed":
-				_draw_monolith_hint_ray(opos, Vector2(pillar.x, pillar.y), world.run_time)
 		elif obs.type == &"rift_pillar":
-			if obs.state == &"sealed" and ppos.distance_to(opos) <= 450.0:
-				for j: int in world.obstacles.cap:
-					if world.obstacles.alive[j] == 0:
-						continue
-					var anc: SimObstacle = world.obstacles.items[j]
-					if anc.type == &"seal_anchor" and anc.parent_id == obs.id and anc.state == &"intact":
-						_draw_monolith_hint_ray(opos, Vector2(anc.x, anc.y), world.run_time)
-			elif obs.state == &"rift_open" and not obs.mini_boss_spawned:
+			if obs.state == &"rift_open" and not obs.mini_boss_spawned:
 				var prog: float = clampf(1.0 - obs.mini_boss_timer / mb_delay, 0.0, 1.0)
 				var pulse_a: float = 0.55 + 0.35 * sin(world.run_time * 8.0)
 				draw_arc(opos, obs.radius + 14.0, 0.0, TAU, 28, Color(0.10, 0.20, 0.25, 0.45), 3.0)
@@ -2195,22 +2545,6 @@ func _find_obstacle_by_id(world: SimWorld, obs_id: int) -> SimObstacle:
 		if world.obstacles.alive[i] != 0 and world.obstacles.items[i].id == obs_id:
 			return world.obstacles.items[i]
 	return null
-
-
-func _draw_monolith_hint_ray(from_pos: Vector2, to_pos: Vector2, run_time: float) -> void:
-	var delta: Vector2 = to_pos - from_pos
-	var dist: float = delta.length()
-	if dist < 24.0:
-		return
-	var dir: Vector2 = delta / dist
-	var seg_len: float = minf(135.0, dist * 0.45)
-	var pulse: float = 0.28 + 0.22 * sin(run_time * 4.0)
-	var p0: Vector2 = from_pos + dir * 20.0
-	var p1: Vector2 = from_pos + dir * (20.0 + seg_len)
-	draw_line(p0, p1, Color(0.47, 1.0, 1.0, pulse * 0.55), 3.0)
-	var bead_t: float = fposmod(run_time * 0.85, 1.0)
-	var bead_pos: Vector2 = p0.lerp(p1, bead_t)
-	draw_circle(bead_pos, 3.0, Color(0.78, 1.0, 1.0, (1.0 - bead_t) * 0.85))
 
 
 func _draw_zone_telegraphs(world: SimWorld, _flash: bool) -> void:
@@ -2404,11 +2738,14 @@ func _consume_fx(app: Node) -> void:
 			FxIds.DASH, FxIds.FURNACE_RUSH, FxIds.ASH_STEP, FxIds.AETHER_BLINK:
 				_spawn_dash_ghost(world, true)
 			FxIds.CENSER_IMPACT:
-				_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.34, tint == 0xFF4422)
+				_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.34, tint == 0xFF4422, 0.0)
 			FxIds.CRUCIBLE_IMPACT:
-				_spawn_impact(fx_x, fx_y, 1.0, fx_r, 0.50, tint == 0xFF4422)
+				if tint == 0xDFF6FF:
+					_spawn_impact(fx_x, fx_y, 4.0, fx_r, 0.48, false, 6.0)
+				else:
+					_spawn_impact(fx_x, fx_y, 1.0, fx_r, 0.48, tint == 0xFF4422, 0.0)
 			FxIds.TETHER_LATCH:
-				_spawn_impact(fx_x, fx_y, 2.0, fx_r, 0.38, tint == 0xFF4422)
+				_spawn_impact(fx_x, fx_y, 2.0, fx_r, 0.38, tint == 0xFF4422, 5.0)
 			FxIds.RITUAL_TIER_1:
 				_tier_pulse_max = 0.48
 				_tier_pulse_life = 0.48
@@ -2418,39 +2755,39 @@ func _consume_fx(app: Node) -> void:
 			FxIds.RITUAL_RUPTURE:
 				_tier_pulse_max = 0.70
 				_tier_pulse_life = 0.70
-				_spawn_impact(fx_x, fx_y, 1.0, clampf(fx_r * 0.55, 90.0, 140.0), 0.55, false)
+				_spawn_impact(fx_x, fx_y, 5.0, clampf(fx_r * 0.55, 90.0, 140.0), 0.52, false, _biome_fx_ramp_style(world))
 			FxIds.OVERHEAT_BACKFIRE:
-				_spawn_impact(fx_x, fx_y, 1.0, maxf(fx_r, 75.0), 0.45, true)
+				_spawn_impact(fx_x, fx_y, 5.0, maxf(fx_r, 75.0), 0.42, true, 0.0)
 			FxIds.CRITICAL_VENT:
-				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 75.0), 0.36, false)
+				_spawn_impact(fx_x, fx_y, 5.0, maxf(fx_r, 75.0), 0.36, false, 5.0)
 			FxIds.VENT_ERUPT, FxIds.BOSS_EMERGE:
 				pass
 			FxIds.ALCHEMY_FLASH:
-				_spawn_impact(fx_x, fx_y, 1.0, maxf(fx_r, 75.0), 0.42, true)
+				_spawn_impact(fx_x, fx_y, 1.0, maxf(fx_r, 75.0), 0.42, true, 0.0)
 			FxIds.ALCHEMY_FROST:
-				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 75.0), 0.42, false)
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 75.0), 0.42, false, 1.0)
 			FxIds.GEODE_CRACK:
-				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 48.0), 0.36, false)
+				_spawn_impact(fx_x, fx_y, 0.0, maxf(fx_r, 48.0), 0.36, false, 1.0)
 			FxIds.PARRY_REFLECT:
-				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 32.0), 0.28, false)
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 32.0), 0.28, false, 5.0)
 			FxIds.STRIKE, FxIds.CENSURE_BELL, FxIds.FLAIL_SWING:
 				if fx_r > 0.0:
-					_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.32, false)
+					_spawn_impact(fx_x, fx_y, 0.0, fx_r, 0.32, false, 0.0)
 			FxIds.GEYSER_BURST:
 				_spawn_geyser_burst(fx_x, fx_y, float(tint), maxf(fx_r, 48.0), 0.54)
 			FxIds.LIGHTNING_STRIKE:
 				_spawn_lightning_impact(fx_x, fx_y)
 			FxIds.PHOSPHOR_BLAST:
-				_spawn_impact(fx_x, fx_y, 3.0, maxf(fx_r, 55.0), 0.38, false)
+				_spawn_impact(fx_x, fx_y, 3.0, maxf(fx_r, 55.0), 0.34, false, 0.0)
 			FxIds.MONOLITH_RIFT_OPENED:
-				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false)
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 90.0), 0.48, false, 1.0)
 			FxIds.SEAL_ANCHOR_BROKEN:
 				var pillar: SimObstacle = _find_obstacle_by_id(world, tint)
 				if pillar != null:
 					_spawn_arc(fx_x, fx_y, pillar.x, pillar.y - 24.0, Color("77ffff"), 0.75)
-				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 42.0), 0.36, false)
+				_spawn_impact(fx_x, fx_y, 2.0, maxf(fx_r, 42.0), 0.36, false, 1.0)
 			FxIds.RELIC_UNLOCKED:
-				_spawn_impact(fx_x, fx_y, 0.0, 48.0, 0.36, false)
+				_spawn_impact(fx_x, fx_y, 0.0, 48.0, 0.36, false, 5.0)
 			FxIds.VOLATILE_EXPLODE:
 				_spawn_volatile_explosion(fx_x, fx_y, float(tint), maxf(fx_r, 96.0), 0.52)
 			FxIds.LIGHTNING_WINDUP:
@@ -2518,7 +2855,22 @@ func _spawn_dash_ghost(world: SimWorld, dashing: bool) -> void:
 		return
 
 
-func _spawn_impact(px: float, py: float, kind: float, radius: float, duration: float, is_crit: bool) -> void:
+func _biome_fx_ramp_style(world: SimWorld) -> float:
+	var stage_id: String = String(SimLoop.current_stage(world).get("id", ""))
+	if stage_id == "rime-dock" or stage_id == "glacial-tomb":
+		return 1.0
+	if stage_id == "putrid-conservatory":
+		return 2.0
+	if stage_id == "fulmination-foundry":
+		return 3.0
+	if stage_id == "aether-vault":
+		return 4.0
+	if stage_id == "prima-materia-core":
+		return 5.0
+	return 0.0
+
+
+func _spawn_impact(px: float, py: float, kind: float, radius: float, duration: float, is_crit: bool, style: float = 0.0) -> void:
 	var slot: int = -1
 	var oldest: float = -1.0
 	for i: int in IMPACT_CAP:
@@ -2542,6 +2894,7 @@ func _spawn_impact(px: float, py: float, kind: float, radius: float, duration: f
 	var mat: ShaderMaterial = _impact_mats[slot]
 	mat.set_shader_parameter("u_progress", 0.0)
 	mat.set_shader_parameter("u_kind", kind)
+	mat.set_shader_parameter("u_style", style)
 	mat.set_shader_parameter("u_is_crit", 1.0 if is_crit else 0.0)
 	mat.set_shader_parameter("u_seed", float(slot + 1) * 11.37)
 	mat.set_shader_parameter("u_time", 0.0)

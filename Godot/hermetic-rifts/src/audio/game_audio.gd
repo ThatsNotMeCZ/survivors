@@ -24,6 +24,10 @@ var _sfx_pool: Array[AudioStreamPlayer] = []
 var _ui_player: AudioStreamPlayer
 var _recent: Dictionary = {}
 var _stream_cache: Dictionary = {}
+var _bed_dir: String = ""
+var _overlay_dir: String = ""
+var _bed_last: String = ""
+var _overlay_last: String = ""
 
 
 func _ready() -> void:
@@ -32,10 +36,12 @@ func _ready() -> void:
 	_ensure_bus("UI")
 	_bed = AudioStreamPlayer.new()
 	_bed.bus = "Music"
+	_bed.finished.connect(_on_bed_finished)
 	add_child(_bed)
 	_overlay = AudioStreamPlayer.new()
 	_overlay.bus = "Music"
 	_overlay.volume_db = -9.0
+	_overlay.finished.connect(_on_overlay_finished)
 	add_child(_overlay)
 	for _i: int in VOICE_CAP:
 		var voice := AudioStreamPlayer.new()
@@ -59,17 +65,35 @@ func apply_settings(settings: GameSettings) -> void:
 
 func play_menu() -> void:
 	_play_folder(_bed, "res://assets/audio/music/menu")
+	_overlay_dir = ""
 	_overlay.stop()
 
 
 func play_stage(stage_id: String) -> void:
 	_play_folder(_bed, "res://assets/audio/music/maps/%s" % stage_id)
+	_overlay_dir = ""
 	_overlay.stop()
 
 
 func play_boss(boss_id: String) -> void:
-	_play_folder(_bed, "res://assets/audio/music/boss/%s" % boss_id)
+	_overlay_dir = ""
 	_overlay.stop()
+	var target_dir: String = "res://assets/audio/music/boss/%s" % boss_id
+	if _play_folder(_bed, target_dir):
+		return
+	var boss_root: String = "res://assets/audio/music/boss"
+	var subdirs: PackedStringArray = DirAccess.get_directories_at(boss_root)
+	var fallback_dirs: Array[String] = []
+	for d: String in subdirs:
+		if d.begins_with("."):
+			continue
+		var candidate: String = "%s/%s" % [boss_root, d]
+		if not _list_ogg_tracks(candidate).is_empty():
+			fallback_dirs.append(candidate)
+	fallback_dirs.sort()
+	if not fallback_dirs.is_empty():
+		var idx: int = absi(boss_id.hash()) % fallback_dirs.size()
+		_play_folder(_bed, fallback_dirs[idx])
 
 
 func set_chill(on: bool) -> void:
@@ -77,6 +101,7 @@ func set_chill(on: bool) -> void:
 		_bed.volume_db = linear_to_db(maxf(0.001, _music * 0.35 * (0.0 if _muted else _master)))
 		_play_folder(_overlay, "res://assets/audio/music/overlay")
 	else:
+		_overlay_dir = ""
 		_overlay.stop()
 		_apply()
 
@@ -257,16 +282,56 @@ func _load_sfx(id: String) -> AudioStream:
 	return stream
 
 
-func _play_folder(player: AudioStreamPlayer, dir: String) -> void:
-	var files: PackedStringArray = DirAccess.get_files_at(dir)
+func _list_ogg_tracks(dir: String) -> Array[String]:
 	var tracks: Array[String] = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return tracks
+	var files: PackedStringArray = DirAccess.get_files_at(dir)
 	for f: String in files:
 		if f.ends_with(".ogg"):
 			tracks.append("%s/%s" % [dir, f])
+	tracks.sort()
+	return tracks
+
+
+func _play_folder(player: AudioStreamPlayer, dir: String) -> bool:
+	var tracks: Array[String] = _list_ogg_tracks(dir)
 	if tracks.is_empty():
-		return
-	player.stream = load(tracks[randi() % tracks.size()])
+		return false
+	var last_track: String = _bed_last if player == _bed else _overlay_last
+	var pool: Array[String] = tracks
+	if tracks.size() > 1 and last_track != "":
+		var filtered: Array[String] = []
+		for t: String in tracks:
+			if t != last_track:
+				filtered.append(t)
+		if not filtered.is_empty():
+			pool = filtered
+	var chosen: String = pool[randi() % pool.size()]
+	var stream: AudioStream = load(chosen) as AudioStream
+	if stream == null:
+		return false
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = tracks.size() == 1
+	if player == _bed:
+		_bed_dir = dir
+		_bed_last = chosen
+	else:
+		_overlay_dir = dir
+		_overlay_last = chosen
+	player.stream = stream
 	player.play()
+	return true
+
+
+func _on_bed_finished() -> void:
+	if _bed_dir != "":
+		_play_folder(_bed, _bed_dir)
+
+
+func _on_overlay_finished() -> void:
+	if _overlay_dir != "":
+		_play_folder(_overlay, _overlay_dir)
 
 
 func _apply() -> void:

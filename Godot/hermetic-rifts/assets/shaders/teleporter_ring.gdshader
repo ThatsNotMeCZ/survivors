@@ -50,7 +50,7 @@ void fragment() {
 
 	// Outer circumference rune band (always present when active).
 	float outer_band = 1.0 - smoothstep(0.016, 0.042, abs(r - 0.94));
-	float rot_ang = fract(ang / 6.2831853 + u_time * (0.04 + u_tier * 0.02));
+	float rot_ang = fract(ang / 6.2831853 + u_time * 0.045);
 	float rune_slot = step(0.18, fract(rot_ang * 16.0));
 	float lit_arc = step(clock_ang, max(u_progress, 0.02));
 	float outer_runes = outer_band * rune_slot;
@@ -72,7 +72,7 @@ void fragment() {
 	float pulse_r = mix(0.62, 0.97, 1.0 - u_tier_pulse);
 	float tier_wave = (1.0 - smoothstep(0.012, 0.040, abs(r - pulse_r))) * u_tier_pulse * 0.65;
 
-	float tier_pulse = 0.72 + 0.28 * sin(u_time * (2.6 + u_tier * 1.4) - r * 6.0);
+	float tier_pulse = 0.72 + 0.28 * sin(u_time * 1.15 - r * 6.0);
 	float prog_head = exp(-abs(clock_ang - u_progress) * 28.0) * outer_band * step(0.01, u_progress);
 	float base_idle = outer_band * 0.32;
 

@@ -14,7 +14,7 @@
   "fodderContactCap": 4,
   "levelChoices": 3,
   "portalRadius": 70,
-  "portalHold": 1.4,
+  "portalHold": 1.0,
   "deathLinger": 2.0,
   "director": {
     "creditRate": 2.6,

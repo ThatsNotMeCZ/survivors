@@ -58,6 +58,7 @@ var focus_hp: float = 0.0
 var focus_max_hp: float = 0.0
 var focus_id: String = ""
 var fx: FxPool
+var damage_events: DamageEventPool
 var zones: ZonePool
 var boss: BossState
 var boss_hazards: BossHazardPool
@@ -245,6 +246,7 @@ static func create(
 		world.teleporter_radius = float(stages[0].get("teleporterRadius", 160.0))
 		world.teleporter_hold = float(stages[0].get("teleporterHold", 20.0))
 	world.fx = FxPool.create()
+	world.damage_events = DamageEventPool.new()
 	world.zones = ZonePool.create()
 	world.boss = BossState.new()
 	world.boss_hazards = BossHazardPool.create()
@@ -283,6 +285,7 @@ func step(frames: Array[InputFrame], dt: float) -> void:
 		return
 	var input: InputFrame = frames[0] if not frames.is_empty() else InputFrame.empty()
 	fx.clear()
+	damage_events.clear()
 	aim_x = input.aim_x
 	aim_y = input.aim_y
 	interact_held = input.interact_held
@@ -483,7 +486,7 @@ func _trigger_bulwark_counter() -> void:
 		var rolled: Dictionary = roll_player_damage(c_dmg_base)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(self, e, dmg)
+		SimEnemies.apply_damage(self, e, dmg, is_crit)
 		trigger_on_hit(e, c_dmg_base, dmg, true)
 		fx.emit(FxIds.HIT, enemies.x[e], enemies.y[e], 0xFF4422 if is_crit else 0xFFC070)
 		if is_crit:
@@ -633,7 +636,7 @@ func trigger_on_hit(enemy: int, base_dmg: float, hit_dmg: float, allow_procs: bo
 			var ty: float = enemies.y[next_e]
 			emit_lightning_arc(bx, by, tx, ty, 0x77FFFF, 0.18)
 			fx.emit(FxIds.LIGHTNING_STRIKE, tx, ty, 0x77FFFF, 18.0)
-			SimEnemies.apply_damage(self, next_e, arc_dmg)
+			SimEnemies.apply_damage(self, next_e, arc_dmg, false, DamageEventPool.KIND_PROC)
 			bx = tx
 			by = ty
 
@@ -707,7 +710,7 @@ func _detonate_impacts() -> void:
 				continue
 			if not SimCollision.circles_overlap(px, py, radius, enemies.x[e], enemies.y[e], enemies.radius[e]):
 				continue
-			SimEnemies.apply_damage(self, e, dmg)
+			SimEnemies.apply_damage(self, e, dmg, is_crit)
 			trigger_on_hit(e, projectiles.damage[i], dmg, allow_procs)
 			hit_any = true
 		if is_crit and hit_any and projectiles.team[i] == ProjectilePool.TEAM_PLAYER:
@@ -806,7 +809,7 @@ func _apply_player_hit(proj: int, enemy: int, tether_anchor: bool) -> void:
 		enemies.tether_dps[enemy] = projectiles.tether_dps[proj]
 		fx.emit(FxIds.TETHER_LATCH, enemies.x[enemy], enemies.y[enemy], 0xFF4422 if is_crit else 0xF79617, enemies.radius[enemy])
 		if dmg > 0.0:
-			SimEnemies.apply_damage(self, enemy, dmg)
+			SimEnemies.apply_damage(self, enemy, dmg, is_crit)
 			trigger_on_hit(enemy, base_dmg, dmg, allow_procs)
 		if is_crit:
 			trigger_on_crit()
@@ -814,7 +817,7 @@ func _apply_player_hit(proj: int, enemy: int, tether_anchor: bool) -> void:
 		SimAlchemy.trigger_surface_reaction(self, projectiles.x[proj], projectiles.y[proj], projectiles.radius[proj], is_sec_spec, elem)
 		return
 	fx.emit(FxIds.HIT, projectiles.x[proj], projectiles.y[proj], 0xFF4422 if is_crit else 0xFFF4C8)
-	SimEnemies.apply_damage(self, enemy, dmg)
+	SimEnemies.apply_damage(self, enemy, dmg, is_crit)
 	trigger_on_hit(enemy, base_dmg, dmg, allow_procs)
 	if projectiles.skill_tag[proj] == "harpoon" or (projectiles.flags[proj] & ProjectilePool.FLAG_PULL_HARPOON) != 0:
 		if enemies.alive[enemy] != 0 and enemies.corpse_remain[enemy] <= 0.0 and enemies.role[enemy] != EnemyPool.ROLE_BOSS:

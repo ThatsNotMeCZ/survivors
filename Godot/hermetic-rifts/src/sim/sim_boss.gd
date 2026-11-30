@@ -111,6 +111,23 @@ static func step(
 	if boss.phase == &"dash":
 		_tick_dash(world, i, ai, dt)
 		return
+	if enemies.attack_remain[i] > 0.0:
+		return
+	var dir_cfg: Dictionary = DictUtil.d(world.catalog.loop, "director")
+	var max_fodder: int = int(dir_cfg.get("maxFodderCap", world.catalog.loop.get("maxFodder", 42)))
+	for k: int in mini(attacks_all.size(), BossState.MAX_ATTACKS):
+		if boss.cooldowns[k] > 0.0:
+			continue
+		var atk: Dictionary = attacks_all[k]
+		var t: String = String(atk.get("type", ""))
+		if t == "summon" or t == "chain_anchor":
+			if world.counts_fodder >= max_fodder or _count_id(world, String(atk.get("entity", ""))) >= int(atk.get("maxAlive", 0)):
+				boss.cooldowns[k] = 1.5
+				continue
+		if t == "cone" and dist > float(atk.get("range", 0.0)) * 1.15:
+			continue
+		_start_windup(world, i, ai, k, atk)
+		return
 	if dist > 0.001:
 		var nx: float = dx / dist
 		var ny: float = dy / dist
@@ -128,21 +145,6 @@ static func step(
 			my = nx * speed * 0.45 * dt
 		enemies.x[i] += mx
 		enemies.y[i] += my
-	var dir_cfg: Dictionary = DictUtil.d(world.catalog.loop, "director")
-	var max_fodder: int = int(dir_cfg.get("maxFodderCap", world.catalog.loop.get("maxFodder", 42)))
-	for k: int in mini(attacks_all.size(), BossState.MAX_ATTACKS):
-		if boss.cooldowns[k] > 0.0:
-			continue
-		var atk: Dictionary = attacks_all[k]
-		var t: String = String(atk.get("type", ""))
-		if t == "summon" or t == "chain_anchor":
-			if world.counts_fodder >= max_fodder or _count_id(world, String(atk.get("entity", ""))) >= int(atk.get("maxAlive", 0)):
-				boss.cooldowns[k] = 1.5
-				continue
-		if t == "cone" and dist > float(atk.get("range", 0.0)) * 1.15:
-			continue
-		_start_windup(world, i, ai, k, atk)
-		break
 
 
 static func _tick_spire_tethers(world: SimWorld, boss_idx: int, ai: Dictionary, dt: float) -> void:
@@ -560,8 +562,11 @@ static func _finish_windup(world: SimWorld, i: int, ai: Dictionary, atk: Diction
 		boss.counts["laser"] = int(boss.counts.get("laser", 0)) + 1
 		var nx: float = cos(base_angle)
 		var ny: float = sin(base_angle)
-		boss.aim_x = bx + nx * muzzle
-		boss.aim_y = by + ny * muzzle
+		var start_offset: float = float(atk.get("startOffset", 200.0))
+		var to_target_dist: float = sqrt(dx * dx + dy * dy)
+		var start_dist: float = maxf(muzzle, to_target_dist - start_offset)
+		boss.aim_x = bx + nx * start_dist
+		boss.aim_y = by + ny * start_dist
 		var hit: Vector2 = _clamp_beam(world, bx, by, boss.aim_x, boss.aim_y)
 		boss.laser_end_x = hit.x
 		boss.laser_end_y = hit.y

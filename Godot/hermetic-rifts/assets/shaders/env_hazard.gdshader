@@ -159,16 +159,18 @@ void fluid_overlay(vec2 p, float liquid_mask, inout vec3 col) {
 		fluid = pal_pick(fluid, c0, c1, c2, c3, c4);
 		overlay_a = clamp((0.36 + bolt * 0.48 + micro_total * 0.32 + react) * liquid_mask, 0.0, 0.82);
 	} else if (u_style > 1.5) {
-		// 2: Glacial pulsing cryo crevasse + frost glint
-		vec3 deep_cyan = vec3(0.196, 0.200, 0.325);
-		vec3 dusk = vec3(0.282, 0.290, 0.467);
-		vec3 mid_blue = vec3(0.302, 0.608, 0.902);
-		vec3 bright_cyan = vec3(0.561, 0.827, 1.0);
-		vec3 hot_glint = vec3(1.0, 1.0, 1.0);
-		fluid = mix(deep_cyan, mid_blue, surface * 0.85 + pulse * 0.25);
-		fluid = mix(fluid, bright_cyan, micro_total * 0.85 + react);
+		// 2: Glacial pulsing cryo crevasse + frost glint (Resurrect 64 frost ramp)
+		vec3 deep_cyan = vec3(0.196, 0.200, 0.325); // #323353
+		vec3 dusk = vec3(0.282, 0.290, 0.467);      // #484a77
+		vec3 mid_blue = vec3(0.302, 0.608, 0.902);  // #4d9be6
+		vec3 bright_cyan = vec3(0.561, 0.827, 1.000); // #8fd3ff
+		vec3 hot_glint = vec3(0.561, 0.973, 0.886);   // #8ff8e2
+		float shard = step(0.66, 1.0 - abs(surface - 0.5) * 3.6);
+		fluid = mix(deep_cyan, mid_blue, clamp(surface * 0.80 + pulse * 0.20, 0.0, 1.0));
+		fluid = mix(fluid, bright_cyan, clamp(shard * 0.65 + micro_total * 0.70 + react, 0.0, 1.0));
+		fluid = mix(fluid, hot_glint, clamp(micro2 * 0.85 + shard * micro1 * 0.65 + react * 0.5, 0.0, 1.0));
 		fluid = pal_pick(fluid, deep_cyan, dusk, mid_blue, bright_cyan, hot_glint);
-		overlay_a = clamp((0.40 + surface * 0.28 + micro_total * 0.36 + react) * liquid_mask, 0.0, 0.74);
+		overlay_a = clamp((0.38 + surface * 0.26 + shard * 0.16 + micro_total * 0.32 + react) * liquid_mask, 0.0, 0.72);
 	} else if (u_style > 0.5) {
 		// 1: Rime caustic brine pool
 		vec3 moss = vec3(0.086, 0.353, 0.298);

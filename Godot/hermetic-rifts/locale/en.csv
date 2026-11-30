@@ -142,6 +142,10 @@ ui.settings.shake,Screenshake
 ui.settings.shake.hint,Camera tremor on heavy hits.
 ui.settings.vfx,Reduce Effects
 ui.settings.vfx.hint,Fewer sparks and flashes.
+ui.settings.damage_numbers,Damage Numbers
+ui.settings.damage_numbers.hint,Show floating hit numbers above enemies.
+ui.settings.damage_numbers_dot,Show DoT Numbers
+ui.settings.damage_numbers_dot.hint,Also display aggregated burn and bleed ticks.
 ui.settings.close,Close
 ui.archives.howto,I. Rites of Motion
 ui.archives.lore,II. Chronicles
@@ -158,9 +162,9 @@ ui.hud.seal,The Seal Manifests
 ui.hud.kicker.guardian,Seal Guardian
 ui.hud.kicker.ouroboros,The Ouroboros Loop
 ui.hud.sub.return,The seal cools · Return to the Transmutation Circle
-ui.hud.sub.stand,Approach the gate · Press {key} to descend
-ui.hud.sub.enter,Press {key} to descend
-ui.hud.sub.cycle,Press {key} for Cycle {n} · Press F to seal the working
+ui.hud.sub.stand,Approach the gate · Hold {key} to descend
+ui.hud.sub.enter,Hold {key} to descend
+ui.hud.sub.cycle,Hold {key} for Cycle {n} · Press F to seal the working
 ui.hud.sub.seal,Press F to seal the working
 ui.hud.timer,Rift Timer
 ui.hud.cycle,Cycle {n}
@@ -708,6 +712,10 @@ ui.hud.geode,Mercury Geode Collapsing: {s}s
 ui.hud.portal.branch,Descend to {stage}
 ui.hud.portal.vault,Enter the Aether Vault
 ui.hud.portal.core,Descend to the Prima Materia Core
+ui.hud.portal.demo_seal,Complete Demo Seal
+ui.hud.portal.true_seal,Claim the True Seal
+ui.hud.portal.holding,Stepping through Rift
+ui.hud.hold_prefix,Hold [{key}]
 ui.hud.ritual.tier,Ritual Surge {n} / 3
 ui.levelup.reroll,Reroll ({n})
 ui.levelup.banish,Banish ({n})

@@ -25,6 +25,7 @@ var _seal_btn: Button
 var _abandon_btn: Button
 var _wishlist_btn: Button
 var _summary_rows: VBoxContainer
+var _inv_scroll: ScrollContainer
 var _inv_list: GridContainer
 var _inv_empty: Label
 var _tooltip: ItemTooltip
@@ -174,14 +175,25 @@ func _build_right() -> Control:
 	inv_section.add_child(inv_box)
 	var inv_stage := Control.new()
 	inv_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inv_stage.clip_contents = true
 	inv_stage.custom_minimum_size = Vector2(PANEL_W - INV_PAD * 2.0, PANEL_W - INV_PAD * 2.0)
 	inv_box.add_child(inv_stage)
+	_inv_scroll = ScrollContainer.new()
+	_inv_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_inv_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_inv_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_inv_scroll.clip_contents = true
+	inv_stage.add_child(_inv_scroll)
+	var inv_center := CenterContainer.new()
+	inv_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inv_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inv_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inv_scroll.add_child(inv_center)
 	_inv_list = GridContainer.new()
-	_inv_list.columns = 4
-	_inv_list.add_theme_constant_override("h_separation", 4)
-	_inv_list.add_theme_constant_override("v_separation", 4)
-	_inv_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inv_stage.add_child(_inv_list)
+	_inv_list.columns = 5
+	_inv_list.add_theme_constant_override("h_separation", 6)
+	_inv_list.add_theme_constant_override("v_separation", 6)
+	inv_center.add_child(_inv_list)
 	_inv_empty = Label.new()
 	_inv_empty.name = "EmptyInv"
 	_inv_empty.text = tr("ui.pause.empty_inv")
@@ -233,10 +245,13 @@ func _fill_inventory(world: SimWorld) -> void:
 		_tooltip.hide_tip()
 	var n: int = 0 if world == null else world.inventory.size()
 	_inv_empty.visible = n == 0
+	if _inv_scroll != null:
+		_inv_scroll.visible = n > 0
+		_inv_scroll.scroll_vertical = 0
 	_inv_list.visible = n > 0
 	if n == 0:
 		return
-	_inv_list.columns = maxi(4, int(ceil(sqrt(float(n)))))
+	_inv_list.columns = 5
 	for inst: ItemInstance in world.inventory:
 		var rarity: String = "common"
 		if _catalog != null and _catalog.has_item(inst.id):
@@ -247,6 +262,7 @@ func _fill_inventory(world: SimWorld) -> void:
 		UiAtlas.attach_rarity_splash(chip, rarity)
 		var icon := TextureRect.new()
 		icon.texture = UiAtlas.item_tex(inst.id)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

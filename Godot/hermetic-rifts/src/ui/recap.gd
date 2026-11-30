@@ -6,8 +6,9 @@ signal hall_pressed
 
 const STATS_W: float = 390.0
 const DETAILS_W: float = 520.0
-const INV_PAD: float = 64.0
-const INV_H: float = 220.0
+const INV_PAD: float = 28.0
+const INV_H: float = 232.0
+const UNLOCKS_MAX_H: float = 224.0
 const CTA_W: float = 248.0
 const CTA_H: float = 84.0
 const PLAQUE_W: float = 190.0
@@ -18,7 +19,10 @@ var _kicker: Label
 var _title: Label
 var _sub: Label
 var _stats_rows: VBoxContainer
+var _unlocks_head: Label
+var _unlocks_scroll: ScrollContainer
 var _unlocks: VBoxContainer
+var _inv_scroll: ScrollContainer
 var _inv_list: GridContainer
 var _inv_empty: Label
 var _tooltip: ItemTooltip
@@ -125,6 +129,7 @@ func _build_stats() -> Control:
 	var box := PanelContainer.new()
 	box.custom_minimum_size = Vector2(STATS_W, 0)
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	box.add_theme_stylebox_override("panel", UiAtlas.nine_slice("parchment-panel", "idle", Vector4(48, 44, 48, 46)))
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 8)
@@ -152,14 +157,22 @@ func _build_details() -> Control:
 	var u_inner := VBoxContainer.new()
 	u_inner.add_theme_constant_override("separation", 8)
 	unlocks.add_child(u_inner)
-	var u_head := Label.new()
-	u_head.text = tr("ui.recap.discoveries")
-	u_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiAtlas.apply_ink_label(u_head, UiAtlas.TYPE_DISPLAY, UiAtlas.PARCHMENT_INK, 18)
-	u_inner.add_child(u_head)
+	_unlocks_head = Label.new()
+	_unlocks_head.text = tr("ui.recap.discoveries")
+	_unlocks_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiAtlas.apply_ink_label(_unlocks_head, UiAtlas.TYPE_DISPLAY, UiAtlas.PARCHMENT_INK, 18)
+	u_inner.add_child(_unlocks_head)
+	_unlocks_scroll = ScrollContainer.new()
+	_unlocks_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_unlocks_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_unlocks_scroll.clip_contents = true
+	_unlocks_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_unlocks_scroll.custom_minimum_size = Vector2(0.0, 40.0)
+	u_inner.add_child(_unlocks_scroll)
 	_unlocks = VBoxContainer.new()
+	_unlocks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_unlocks.add_theme_constant_override("separation", 8)
-	u_inner.add_child(_unlocks)
+	_unlocks_scroll.add_child(_unlocks)
 	var inv_section := VBoxContainer.new()
 	inv_section.add_theme_constant_override("separation", 8)
 	inv_section.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -174,14 +187,25 @@ func _build_details() -> Control:
 	inv_box.add_theme_stylebox_override("panel", UiAtlas.nine_slice("pause-inventory", "idle", Vector4(INV_PAD, INV_PAD, INV_PAD, INV_PAD)))
 	inv_section.add_child(inv_box)
 	var inv_stage := Control.new()
+	inv_stage.clip_contents = true
 	inv_stage.custom_minimum_size = Vector2(DETAILS_W - INV_PAD * 2.0, INV_H - INV_PAD * 2.0)
 	inv_box.add_child(inv_stage)
+	_inv_scroll = ScrollContainer.new()
+	_inv_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_inv_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_inv_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_inv_scroll.clip_contents = true
+	inv_stage.add_child(_inv_scroll)
+	var inv_center := CenterContainer.new()
+	inv_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inv_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inv_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inv_scroll.add_child(inv_center)
 	_inv_list = GridContainer.new()
 	_inv_list.columns = 8
-	_inv_list.add_theme_constant_override("h_separation", 10)
-	_inv_list.add_theme_constant_override("v_separation", 10)
-	_inv_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inv_stage.add_child(_inv_list)
+	_inv_list.add_theme_constant_override("h_separation", 6)
+	_inv_list.add_theme_constant_override("v_separation", 6)
+	inv_center.add_child(_inv_list)
 	_inv_empty = Label.new()
 	_inv_empty.text = tr("ui.recap.relics.empty")
 	_inv_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -392,13 +416,23 @@ func _fill_unlocks(rec: ArchiveRecords, catalog: Catalog, start_items: Dictionar
 					"name": Loc.survivor_name(id),
 					"desc": tr("ui.recap.unlock.vessel").replace("{cond}", String(state.get("label", ""))),
 				})
+	if _unlocks_scroll != null:
+		_unlocks_scroll.scroll_vertical = 0
 	if cards.is_empty():
+		if _unlocks_head != null:
+			_unlocks_head.text = tr("ui.recap.discoveries")
+		if _unlocks_scroll != null:
+			_unlocks_scroll.custom_minimum_size = Vector2(0.0, 40.0)
 		var empty := Label.new()
 		empty.text = tr("ui.recap.unlock.empty")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiAtlas.apply_ink_label(empty, UiAtlas.TYPE_META, UiAtlas.PARCHMENT_MUTED, 13)
 		_unlocks.add_child(empty)
 		return
+	if _unlocks_head != null:
+		_unlocks_head.text = "%s (%d)" % [tr("ui.recap.discoveries"), cards.size()]
+	if _unlocks_scroll != null:
+		_unlocks_scroll.custom_minimum_size = Vector2(0.0, minf(float(cards.size()) * 64.0, UNLOCKS_MAX_H))
 	for card_v: Dictionary in cards:
 		var card := HBoxContainer.new()
 		card.add_theme_constant_override("separation", 12)
@@ -434,10 +468,13 @@ func _fill_inventory(world: SimWorld) -> void:
 		_tooltip.hide_tip()
 	var n: int = 0 if world == null else world.inventory.size()
 	_inv_empty.visible = n == 0
+	if _inv_scroll != null:
+		_inv_scroll.visible = n > 0
+		_inv_scroll.scroll_vertical = 0
 	_inv_list.visible = n > 0
 	if n == 0:
 		return
-	_inv_list.columns = clampi(int(ceil(sqrt(float(n)))), 4, 8)
+	_inv_list.columns = 8
 	for inst: ItemInstance in world.inventory:
 		var cat: Catalog = _catalog
 		if cat == null:
@@ -446,7 +483,7 @@ func _fill_inventory(world: SimWorld) -> void:
 		if cat != null and cat.has_item(inst.id):
 			rarity = String(cat.item(inst.id).get("rarity", "common"))
 		var chip := Button.new()
-		chip.custom_minimum_size = Vector2(44, 44)
+		chip.custom_minimum_size = Vector2(48, 48)
 		chip.flat = true
 		UiAtlas.attach_rarity_splash(chip, rarity)
 		var icon := TextureRect.new()

@@ -526,6 +526,18 @@ func _fill_visual(settings: GameSettings) -> void:
 		settings.reduce_vfx,
 		func(v: bool) -> void: _set_flag("reduce_vfx", v)
 	))
+	_body.add_child(_check_row(
+		tr("ui.settings.damage_numbers"),
+		tr("ui.settings.damage_numbers.hint"),
+		settings.damage_numbers,
+		func(v: bool) -> void: _set_flag("damage_numbers", v)
+	))
+	_body.add_child(_check_row(
+		tr("ui.settings.damage_numbers_dot"),
+		tr("ui.settings.damage_numbers_dot.hint"),
+		settings.damage_numbers_dot,
+		func(v: bool) -> void: _set_flag("damage_numbers_dot", v)
+	))
 
 
 func _fill_controls() -> void:
@@ -1049,6 +1061,10 @@ func _set_flag(which: String, value: bool) -> void:
 				_play_ui("click")
 		"screenshake":
 			settings.screenshake = value
+		"damage_numbers":
+			settings.damage_numbers = value
+		"damage_numbers_dot":
+			settings.damage_numbers_dot = value
 		_:
 			settings.reduce_vfx = value
 	settings.save()

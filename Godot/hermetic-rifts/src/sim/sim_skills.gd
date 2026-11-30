@@ -277,7 +277,7 @@ static func _swing_melee_arc(
 		var rolled: Dictionary = world.roll_player_damage(base_dmg)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, is_crit)
 		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFF4C8)
 		if is_crit:
@@ -376,7 +376,7 @@ static func _perform_calcinatio_slam(
 		var rolled: Dictionary = world.roll_player_damage(base_dmg)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, is_crit)
 		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFAA55)
 		if is_crit:
@@ -510,7 +510,7 @@ static func _ring_censure_bell(
 		var rolled: Dictionary = world.roll_player_damage(base_dmg)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, is_crit)
 		world.trigger_on_hit(e, base_dmg, dmg, true)
 		if is_crit:
 			any_crit = true
@@ -616,7 +616,7 @@ static func _perform_celestial_swap(world: SimWorld, effect: Dictionary, element
 		var rolled: Dictionary = world.roll_player_damage(arr_dmg)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, is_crit)
 		world.trigger_on_hit(e, arr_dmg, dmg, true)
 		if is_crit:
 			any_crit = true
@@ -655,7 +655,7 @@ static func _cast_nova_burst(
 		var rolled: Dictionary = world.roll_player_damage(base_dmg)
 		var is_crit: bool = bool(rolled["is_crit"])
 		var dmg: float = float(rolled["damage"])
-		SimEnemies.apply_damage(world, e, dmg)
+		SimEnemies.apply_damage(world, e, dmg, is_crit)
 		world.trigger_on_hit(e, base_dmg, dmg, true)
 		world.fx.emit(FxIds.HIT, world.enemies.x[e], world.enemies.y[e], 0xFF4422 if is_crit else 0xFFF4C8)
 		if is_crit:

@@ -34,7 +34,7 @@ static func step(world: SimWorld, dt: float) -> void:
 			var burn_dt: float = minf(dt, enemies.burn_remain[i])
 			enemies.burn_remain[i] = maxf(0.0, enemies.burn_remain[i] - dt)
 			if enemies.burn_dps[i] > 0.0 and enemies.corpse_remain[i] <= 0.0:
-				SimEnemies.apply_damage(world, i, enemies.burn_dps[i] * burn_dt)
+				SimEnemies.apply_damage(world, i, enemies.burn_dps[i] * burn_dt, false, DamageEventPool.KIND_BURN)
 				if enemies.alive[i] == 0:
 					continue
 			if enemies.burn_remain[i] <= 0.0:
@@ -43,11 +43,25 @@ static func step(world: SimWorld, dt: float) -> void:
 			var bleed_dt: float = minf(dt, enemies.bleed_remain[i])
 			enemies.bleed_remain[i] = maxf(0.0, enemies.bleed_remain[i] - dt)
 			if enemies.bleed_dps[i] > 0.0 and enemies.corpse_remain[i] <= 0.0:
-				SimEnemies.apply_damage(world, i, enemies.bleed_dps[i] * bleed_dt)
+				SimEnemies.apply_damage(world, i, enemies.bleed_dps[i] * bleed_dt, false, DamageEventPool.KIND_BLEED)
 				if enemies.alive[i] == 0:
 					continue
 			if enemies.bleed_remain[i] <= 0.0:
 				enemies.bleed_dps[i] = 0.0
+		if enemies.dot_burn_acc[i] > 0.0 or enemies.dot_bleed_acc[i] > 0.0:
+			enemies.dot_flush_cd[i] -= dt
+			if enemies.dot_flush_cd[i] <= 0.0:
+				enemies.dot_flush_cd[i] = 0.35
+				if world.damage_events != null:
+					var dot_y: float = enemies.y[i] - enemies.radius[i]
+					if enemies.dot_burn_acc[i] >= 1.0:
+						world.damage_events.emit(enemies.x[i], dot_y, enemies.dot_burn_acc[i], DamageEventPool.KIND_BURN)
+						enemies.dot_burn_acc[i] = 0.0
+					if enemies.dot_bleed_acc[i] >= 1.0:
+						world.damage_events.emit(enemies.x[i], dot_y, enemies.dot_bleed_acc[i], DamageEventPool.KIND_BLEED)
+						enemies.dot_bleed_acc[i] = 0.0
+		else:
+			enemies.dot_flush_cd[i] = 0.0
 		if enemies.root_remain[i] > 0.0:
 			enemies.root_remain[i] = maxf(0.0, enemies.root_remain[i] - dt)
 			if enemies.root_remain[i] <= 0.0:
@@ -108,7 +122,8 @@ static func step(world: SimWorld, dt: float) -> void:
 		elif ai_type == "boss":
 			SimBoss.step(world, i, ai, p_dx, p_dy, p_dist, dt, speed)
 		else:
-			_step_chase(world, i, ai, target, dx, dy, dist, dt, speed, rooted)
+			if not chain_winding:
+				_step_chase(world, i, ai, target, dx, dy, dist, dt, speed, rooted)
 		if enemies.alive[i] == 0:
 			continue
 		if enemies.role[i] == EnemyPool.ROLE_ELITE and enemies.affix[i] == "burn":
@@ -295,6 +310,8 @@ static func _step_chase(
 	rooted: bool,
 ) -> void:
 	var enemies: EnemyPool = world.enemies
+	if enemies.attack_remain[i] > 0.0:
+		return
 	var target_r: float = 14.0 if world.decoy.active and enemies.role[i] == EnemyPool.ROLE_FODDER else world.player.radius
 	var hold: float = SimEnemies.chase_attack_range(enemies.radius[i], target_r)
 	if not rooted and dist > hold and dist > 0.001:
@@ -341,6 +358,8 @@ static func _step_cleaver(
 			enemies.attack_remain[i] = 0.35
 			enemies.attack_cd[i] = float(ai.get("cooldown", 1.5))
 			_execute_cleave(world, i, ai)
+		return
+	if enemies.attack_remain[i] > 0.0:
 		return
 	var trig: float = float(ai.get("triggerRange", 72.0))
 	if not rooted and dist <= trig and enemies.attack_cd[i] <= 0.0:
@@ -478,6 +497,8 @@ static func _step_charger(
 			enemies.state_timer[i] = 0.0
 			enemies.attack_cd[i] = float(ai.get("cooldown", 2.2))
 		return
+	if enemies.attack_remain[i] > 0.0:
+		return
 	var lock_min: float = float(ai.get("lockMin", 140.0))
 	var lock_max: float = float(ai.get("lockMax", 260.0))
 	if not rooted and enemies.attack_cd[i] <= 0.0 and dist >= lock_min and dist <= lock_max:
@@ -520,6 +541,7 @@ static func _step_hexer(
 		if enemies.windup[i] <= 0.0:
 			enemies.windup[i] = 0.0
 			enemies.ai_state[i] = EnemyPool.AI_STATE_DEFAULT
+			enemies.attack_remain[i] = 0.22
 			enemies.attack_cd[i] = float(ai.get("cooldown", 2.8))
 			var hex_r: float = float(ai.get("hexRadius", 44.0))
 			var pred_x: float = world.player.x + world.player.vx * 0.45
@@ -540,8 +562,17 @@ static func _step_hexer(
 				float(ai.get("slowDuration", 1.2)),
 			)
 		return
+	if enemies.attack_remain[i] > 0.0:
+		return
 	var keep_min: float = float(ai.get("keepMin", 240.0))
 	var keep_max: float = float(ai.get("keepMax", 340.0))
+	if not rooted and enemies.attack_cd[i] <= 0.0 and dist <= keep_max * 1.4:
+		enemies.ai_state[i] = EnemyPool.AI_STATE_WINDUP
+		enemies.windup[i] = float(ai.get("windup", 0.5))
+		enemies.aim_x[i] = world.player.x + world.player.vx * 0.45
+		enemies.aim_y[i] = world.player.y + world.player.vy * 0.45
+		enemies.anim_name[i] = String(ai.get("anim", "attack"))
+		return
 	if not rooted and dist > 0.001:
 		var nx: float = dx / dist
 		var ny: float = dy / dist
@@ -559,12 +590,6 @@ static func _step_hexer(
 		var defl: Vector2 = _deflect(world, enemies.x[i], enemies.y[i], enemies.radius[i], mx, my, world.player.x, world.player.y)
 		enemies.x[i] += defl.x
 		enemies.y[i] += defl.y
-	if not rooted and enemies.attack_cd[i] <= 0.0 and dist <= keep_max * 1.4:
-		enemies.ai_state[i] = EnemyPool.AI_STATE_WINDUP
-		enemies.windup[i] = float(ai.get("windup", 0.5))
-		enemies.aim_x[i] = world.player.x + world.player.vx * 0.45
-		enemies.aim_y[i] = world.player.y + world.player.vy * 0.45
-		enemies.anim_name[i] = String(ai.get("anim", "attack"))
 
 
 static func _place_at_hold(enemies: EnemyPool, index: int, target: Vector2, hold: float) -> void:
@@ -607,7 +632,10 @@ static func _step_ranged(
 		if enemies.windup[i] <= 0.0:
 			_fire_bolt(world, i, ai)
 			enemies.attack_cd[i] = float(ai.get("cooldown", 1.0))
+			enemies.attack_remain[i] = 0.22
 			enemies.windup[i] = 0.0
+		return
+	if enemies.attack_remain[i] > 0.0:
 		return
 	if dist <= float(ai.get("range", 280.0)) and enemies.attack_cd[i] <= 0.0:
 		enemies.windup[i] = float(ai.get("windup", 0.4))
@@ -653,7 +681,19 @@ static func _step_sniper(
 		if enemies.windup[i] <= 0.0:
 			_fire_sniper(world, i, ai)
 			enemies.attack_cd[i] = float(ai.get("cooldown", 3.2))
+			enemies.attack_remain[i] = 0.22
 			enemies.windup[i] = 0.0
+		return
+	if enemies.attack_remain[i] > 0.0:
+		return
+	if enemies.attack_cd[i] <= 0.0:
+		enemies.windup[i] = float(ai.get("windup", 1.5))
+		var dir_x: float = 1.0 if dist <= 0.001 else dx / dist
+		var dir_y: float = 0.0 if dist <= 0.001 else dy / dist
+		enemies.aim_x[i] = enemies.x[i] + dir_x * 980.0
+		enemies.aim_y[i] = enemies.y[i] + dir_y * 980.0
+		enemies.anim_name[i] = String(ai.get("anim", "attack"))
+		world.fx.emit(FxIds.SNIPER_TELEGRAPH, enemies.x[i], enemies.y[i], 0x9B6BFF)
 		return
 	if dist > 0.001:
 		var nx: float = dx / dist
@@ -669,14 +709,6 @@ static func _step_sniper(
 		var defl: Vector2 = _deflect(world, enemies.x[i], enemies.y[i], enemies.radius[i], mx, my, world.player.x, world.player.y)
 		enemies.x[i] += defl.x
 		enemies.y[i] += defl.y
-	if enemies.attack_cd[i] <= 0.0:
-		enemies.windup[i] = float(ai.get("windup", 1.5))
-		var dir_x: float = 1.0 if dist <= 0.001 else dx / dist
-		var dir_y: float = 0.0 if dist <= 0.001 else dy / dist
-		enemies.aim_x[i] = enemies.x[i] + dir_x * 980.0
-		enemies.aim_y[i] = enemies.y[i] + dir_y * 980.0
-		enemies.anim_name[i] = String(ai.get("anim", "attack"))
-		world.fx.emit(FxIds.SNIPER_TELEGRAPH, enemies.x[i], enemies.y[i], 0x9B6BFF)
 
 
 static func _fire_sniper(world: SimWorld, i: int, ai: Dictionary) -> void:
@@ -811,7 +843,7 @@ static func _tick_tether_burn(world: SimWorld, dt: float) -> void:
 			var on_chain: bool = not in_circle and SimCollision.point_to_segment(fx, fy, world.player.x, world.player.y, tx, ty) <= fr + 12.0
 			if not in_circle and not on_chain:
 				continue
-			SimEnemies.apply_damage(world, f, enemies.tether_dps[i] * dt)
+			SimEnemies.apply_damage(world, f, enemies.tether_dps[i] * dt, false, DamageEventPool.KIND_BURN)
 
 
 static func _local_speed_mul(world: SimWorld, index: int) -> float:
@@ -862,6 +894,8 @@ static func _step_rift_warden(
 					"damage": float(ai.get("cleaveDamage", 18.0)),
 				}
 				_execute_cleave(world, i, cleave_ai)
+		return
+	if enemies.attack_remain[i] > 0.0:
 		return
 	var cleave_r: float = float(ai.get("cleaveRadius", 90.0))
 	var nova_r: float = float(ai.get("riftNovaRadius", 110.0))

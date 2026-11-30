@@ -121,6 +121,9 @@ static func spawn(
 		enemies.burn_dps[i] = 0.0
 		enemies.bleed_remain[i] = 0.0
 		enemies.bleed_dps[i] = 0.0
+		enemies.dot_burn_acc[i] = 0.0
+		enemies.dot_bleed_acc[i] = 0.0
+		enemies.dot_flush_cd[i] = 0.0
 		enemies.is_mini_boss[i] = 1 if mini_boss else 0
 		enemies.is_specialist[i] = 1 if is_specialist_def(def) else 0
 		if role == EnemyPool.ROLE_ELITE and not mini_boss:
@@ -317,6 +320,14 @@ static func kill(world: SimWorld, index: int) -> void:
 	enemies.burn_dps[index] = 0.0
 	enemies.bleed_remain[index] = 0.0
 	enemies.bleed_dps[index] = 0.0
+	if world.damage_events != null:
+		if enemies.dot_burn_acc[index] >= 1.0:
+			world.damage_events.emit(px, py - enemies.radius[index], enemies.dot_burn_acc[index], DamageEventPool.KIND_BURN)
+		if enemies.dot_bleed_acc[index] >= 1.0:
+			world.damage_events.emit(px, py - enemies.radius[index], enemies.dot_bleed_acc[index], DamageEventPool.KIND_BLEED)
+	enemies.dot_burn_acc[index] = 0.0
+	enemies.dot_bleed_acc[index] = 0.0
+	enemies.dot_flush_cd[index] = 0.0
 	enemies.vel_x[index] = 0.0
 	enemies.vel_y[index] = 0.0
 	enemies.ai_state[index] = EnemyPool.AI_STATE_DEFAULT
@@ -389,7 +400,7 @@ static func count_specialists(world: SimWorld) -> int:
 	return n
 
 
-static func apply_damage(world: SimWorld, index: int, damage: float) -> void:
+static func apply_damage(world: SimWorld, index: int, damage: float, is_crit: bool = false, dmg_kind: int = DamageEventPool.KIND_NORMAL) -> void:
 	var enemies: EnemyPool = world.enemies
 	if enemies.alive[index] == 0 or damage <= 0.0:
 		return
@@ -397,19 +408,40 @@ static func apply_damage(world: SimWorld, index: int, damage: float) -> void:
 	var final_damage: float = damage
 	if enemies.role[index] == EnemyPool.ROLE_ELITE or enemies.role[index] == EnemyPool.ROLE_BOSS:
 		final_damage *= world.stats.elite_damage_mul
+	var num_y: float = enemies.y[index] - enemies.radius[index]
+	var is_dot: bool = dmg_kind == DamageEventPool.KIND_BURN or dmg_kind == DamageEventPool.KIND_BLEED
 	if enemies.role[index] == EnemyPool.ROLE_ELITE and enemies.shielder[index] != 0:
 		enemies.shield_delay_remain[index] = float(DictUtil.d(world.catalog.loop, "shielder").get("delay", 5.0))
 		if enemies.shield_hp[index] > 0.0:
 			if final_damage <= enemies.shield_hp[index]:
 				enemies.shield_hp[index] -= final_damage
 				world.damage_dealt += final_damage
+				if world.damage_events != null:
+					if is_dot:
+						if dmg_kind == DamageEventPool.KIND_BURN:
+							enemies.dot_burn_acc[index] += final_damage
+						else:
+							enemies.dot_bleed_acc[index] += final_damage
+					else:
+						world.damage_events.emit(enemies.x[index], num_y, final_damage, DamageEventPool.KIND_SHIELD)
 				return
-			world.damage_dealt += enemies.shield_hp[index]
-			final_damage -= enemies.shield_hp[index]
+			var shield_part: float = enemies.shield_hp[index]
+			world.damage_dealt += shield_part
+			if not is_dot and world.damage_events != null:
+				world.damage_events.emit(enemies.x[index], num_y, shield_part, DamageEventPool.KIND_SHIELD)
+			final_damage -= shield_part
 			enemies.shield_hp[index] = 0.0
 	var dealt: float = minf(maxf(0.0, enemies.hp[index]), final_damage)
 	world.damage_dealt += dealt
 	enemies.hp[index] -= final_damage
+	if world.damage_events != null and dealt > 0.0:
+		if dmg_kind == DamageEventPool.KIND_BURN:
+			enemies.dot_burn_acc[index] += dealt
+		elif dmg_kind == DamageEventPool.KIND_BLEED:
+			enemies.dot_bleed_acc[index] += dealt
+		else:
+			var emit_kind: int = DamageEventPool.KIND_CRIT if is_crit else dmg_kind
+			world.damage_events.emit(enemies.x[index], num_y, dealt, emit_kind)
 	if enemies.hp[index] <= 0.0:
 		start_death(world, index)
 

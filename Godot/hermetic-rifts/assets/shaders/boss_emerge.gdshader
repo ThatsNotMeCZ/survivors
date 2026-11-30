@@ -10,7 +10,7 @@ uniform float u_reduce : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec4 outc = vec4(0.0);
-	const float GRID = 80.0;
+	const float GRID = 48.0;
 	vec2 uv = quantize_uv(UV, vec2(GRID));
 	vec2 cell = floor(uv * GRID);
 	float bayer = px_bayer4(cell);
@@ -60,11 +60,11 @@ void fragment() {
 	}
 
 	float intensity = clamp(max(max(crack * env, ring), max(pit * 0.9, pillar_burst)), 0.0, 1.0);
-	if (intensity > bayer * 0.38 + 0.04) {
+	if (intensity > bayer * 0.38 + 0.06) {
 		vec3 col = mix(c_dark, c_mid, smoothstep(0.12, 0.55, intensity));
 		col = mix(col, c_hot, smoothstep(0.55, 0.92, intensity));
 		col = lut_sample(col, u_lut_tex);
-		outc = vec4(col, clamp(intensity * 1.05, 0.0, 0.95));
+		outc = vec4(col, 0.94);
 	}
 	COLOR = outc;
 }

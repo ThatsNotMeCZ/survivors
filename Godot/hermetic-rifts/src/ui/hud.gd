@@ -3,6 +3,7 @@ extends Control
 
 const DIFF_SEG_W: float = 72.0
 const DIFF_MARKER_X: float = 43.0
+const DMG_NUM_CAP: int = 72
 const SKILL_SLOTS: Array[StringName] = [&"primary", &"secondary", &"utility", &"special"]
 const SKILL_GLYPHS: Array[String] = ["I", "II", "III", "IV"]
 const SKILL_KEYS: Array[String] = ["ui.hud.key.primary", "ui.hud.key.secondary", "ui.hud.key.utility", "ui.hud.key.special"]
@@ -57,6 +58,7 @@ var _skill_cds: Array[Label] = []
 var _skill_keys: Array[Label] = []
 var _skill_sweeps: Array[ColorRect] = []
 var _skill_slots: Array[Control] = []
+var _item_scroll: ScrollContainer
 var _item_list: GridContainer
 var _last_item_key: String = ""
 var _last_skill_bind: String = ""
@@ -67,6 +69,17 @@ var _toast_panel: PanelContainer
 var _toast_lab: Label
 var _toast_remain: float = 0.0
 var _toast_queue: Array[String] = []
+var _dmg_x: PackedFloat32Array = PackedFloat32Array()
+var _dmg_y: PackedFloat32Array = PackedFloat32Array()
+var _dmg_vx: PackedFloat32Array = PackedFloat32Array()
+var _dmg_vy: PackedFloat32Array = PackedFloat32Array()
+var _dmg_amt: PackedInt32Array = PackedInt32Array()
+var _dmg_kind: PackedByteArray = PackedByteArray()
+var _dmg_life: PackedFloat32Array = PackedFloat32Array()
+var _dmg_max: PackedFloat32Array = PackedFloat32Array()
+var _dmg_cursor: int = 0
+var _dmg_last_run_time: float = -1.0
+var _dmg_last_stage_gen: int = -1
 
 
 func _ready() -> void:
@@ -91,10 +104,16 @@ func sync(world: SimWorld) -> void:
 		<= SimLoop.effective_teleporter_radius(world)
 	)
 	var portal_r: float = float(world.catalog.loop.get("portalRadius", 70.0))
-	var portal_in: bool = (
-		world.portal_open
-		and Vector2(world.player.x, world.player.y).distance_to(Vector2(world.portal_x, world.portal_y)) <= portal_r
-	)
+	var portal_in: bool = false
+	if world.portal_open:
+		if world.portals.is_empty():
+			portal_in = Vector2(world.player.x, world.player.y).distance_to(Vector2(world.portal_x, world.portal_y)) <= portal_r
+		else:
+			for portal: Dictionary in world.portals:
+				var pr_chk: float = float(portal.get("radius", portal_r))
+				if Vector2(world.player.x, world.player.y).distance_to(Vector2(float(portal.get("x", 0.0)), float(portal.get("y", 0.0)))) <= pr_chk:
+					portal_in = true
+					break
 	var ouroboros: bool = SimLoop.can_seal(world)
 	var outside: bool = (world.teleporter_state == &"charging" and not tel_in) or (world.portal_open and not portal_in)
 	var obj_kind: StringName = objective.get("kind", &"wait")
@@ -143,6 +162,7 @@ func sync(world: SimWorld) -> void:
 	_sync_items(world)
 	_sync_vignette(biome)
 	_sync_unlock_toasts(world)
+	_ingest_damage_events(world)
 	if _draw_layer != null:
 		_draw_layer.queue_redraw()
 	queue_redraw()
@@ -152,6 +172,7 @@ func _build() -> void:
 	if _built:
 		return
 	_built = true
+	_init_damage_numbers()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_vignette = ColorRect.new()
@@ -631,6 +652,11 @@ func _process(dt: float) -> void:
 		_toast_lab.text = _toast_queue.pop_front()
 		_toast_panel.visible = true
 		_toast_remain = 3.2
+	var app := get_node_or_null("/root/App")
+	var sim_paused: bool = app != null and app.has_method("is_sim_paused") and bool(app.is_sim_paused())
+	if visible and not sim_paused and _step_damage_numbers(dt):
+		if _draw_layer != null:
+			_draw_layer.queue_redraw()
 
 
 func _sync_unlock_toasts(world: SimWorld) -> void:
@@ -656,7 +682,7 @@ func _build_items() -> void:
 	box.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	box.custom_minimum_size = Vector2(132, 132)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	box.anchor_left = 1.0
 	box.anchor_top = 1.0
@@ -665,17 +691,28 @@ func _build_items() -> void:
 	box.offset_top = -142.0
 	box.offset_bottom = -10.0
 	add_child(box)
+	_item_scroll = ScrollContainer.new()
+	_item_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_item_scroll.offset_left = 16.0
+	_item_scroll.offset_right = -16.0
+	_item_scroll.offset_top = 16.0
+	_item_scroll.offset_bottom = -16.0
+	_item_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_item_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_item_scroll.clip_contents = true
+	_item_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_item_scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_item_scroll.add_child(center)
 	_item_list = GridContainer.new()
-	_item_list.columns = 6
-	_item_list.add_theme_constant_override("h_separation", 4)
-	_item_list.add_theme_constant_override("v_separation", 4)
-	_item_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_item_list.offset_left = 16.0
-	_item_list.offset_right = -16.0
-	_item_list.offset_top = 16.0
-	_item_list.offset_bottom = -16.0
+	_item_list.columns = 3
+	_item_list.add_theme_constant_override("h_separation", 3)
+	_item_list.add_theme_constant_override("v_separation", 3)
 	_item_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_item_list)
+	center.add_child(_item_list)
 
 
 func _sync_difficulty(coefficient: float) -> void:
@@ -751,24 +788,32 @@ func _sync_items(world: SimWorld) -> void:
 		_item_list.remove_child(child)
 		child.free()
 	var n: int = world.inventory.size()
-	var cols: int = maxi(3, int(ceil(sqrt(float(maxi(1, n))))))
-	_item_list.columns = mini(6, cols)
+	var cols: int = 3 if n <= 9 else 4
+	var chip_sz: int = 30 if n <= 9 else 22
+	var sep: int = 3 if n <= 9 else 2
+	var font_sz: int = 10 if n <= 9 else 9
+	_item_list.columns = cols
+	_item_list.add_theme_constant_override("h_separation", sep)
+	_item_list.add_theme_constant_override("v_separation", sep)
+	if _item_scroll != null:
+		_item_scroll.scroll_vertical = 0
 	for inst: ItemInstance in world.inventory:
 		var rarity: String = "common"
 		if world.catalog != null and world.catalog.has_item(inst.id):
 			rarity = String(world.catalog.item(inst.id).get("rarity", "common"))
 		var chip := Control.new()
-		chip.custom_minimum_size = Vector2(32, 32)
+		chip.custom_minimum_size = Vector2(chip_sz, chip_sz)
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		UiAtlas.attach_rarity_splash(chip, rarity)
 		var icon := TextureRect.new()
 		icon.texture = UiAtlas.item_tex(inst.id)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(icon)
-		var count := _label(10, UiAtlas.PARCHMENT, UiAtlas.TYPE_MICRO)
+		var count := _label(font_sz, UiAtlas.PARCHMENT, UiAtlas.TYPE_MICRO)
 		count.text = str(inst.stacks)
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -886,22 +931,29 @@ func _sync_interact_prompt(world: SimWorld) -> void:
 				best_dist = d
 				best_portal = portal
 		if not best_portal.is_empty():
-			var kind: String = String(best_portal.get("kind", "next"))
-			var target_id: String = String(best_portal.get("target_stage_id", ""))
-			if kind == "demo-seal":
-				prompt = "[%s] Complete Demo Seal" % key_txt
-			elif kind == "true-ending":
-				prompt = "[%s] Claim the True Seal" % key_txt
-			elif kind == "crimson" or target_id == "prima-materia-core":
-				prompt = "[%s] %s" % [key_txt, tr("ui.hud.portal.core")]
-			elif kind == "secret" or target_id == "aether-vault":
-				prompt = "[%s] %s" % [key_txt, tr("ui.hud.portal.vault")]
-			elif kind == "gold":
-				prompt = "[%s] %s" % [key_txt, tr("ui.hud.ouroboros")]
-			elif kind == "branch" or (target_id != "" and kind == "next"):
-				prompt = "[%s] %s" % [key_txt, tr("ui.hud.portal.branch").replace("{stage}", Loc.stage_name(target_id))]
+			var hold_need: float = maxf(0.1, float(world.catalog.loop.get("portalHold", 1.0)))
+			var hold_v: float = float(best_portal.get("hold", 0.0))
+			if hold_v > 0.01:
+				var hold_pct: int = clampi(int(round((hold_v / hold_need) * 100.0)), 0, 100)
+				prompt = "%s (%d%%)" % [tr("ui.hud.portal.holding"), hold_pct]
 			else:
-				prompt = "[%s] %s" % [key_txt, tr("ui.hud.descend")]
+				var hold_tag: String = tr("ui.hud.hold_prefix").replace("{key}", key_txt)
+				var kind: String = String(best_portal.get("kind", "next"))
+				var target_id: String = String(best_portal.get("target_stage_id", ""))
+				if kind == "demo-seal":
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.portal.demo_seal")]
+				elif kind == "true-ending":
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.portal.true_seal")]
+				elif kind == "crimson" or target_id == "prima-materia-core":
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.portal.core")]
+				elif kind == "secret" or target_id == "aether-vault":
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.portal.vault")]
+				elif kind == "gold":
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.ouroboros")]
+				elif kind == "branch" or (target_id != "" and kind == "next"):
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.portal.branch").replace("{stage}", Loc.stage_name(target_id))]
+				else:
+					prompt = "%s %s" % [hold_tag, tr("ui.hud.descend")]
 	if prompt == "" and world.obstacles != null:
 		var blocked: bool = world.teleporter_state == &"charging" or (world.boss_spawned and not world.boss_defeated)
 		if not blocked:
@@ -941,7 +993,132 @@ func _on_draw_layer() -> void:
 		return
 	_draw_world_rings(_world)
 	_draw_monolith_indicators(_world)
+	_draw_damage_numbers()
 	_draw_overheat_arc(_world)
+
+
+func _init_damage_numbers() -> void:
+	_dmg_x.resize(DMG_NUM_CAP)
+	_dmg_y.resize(DMG_NUM_CAP)
+	_dmg_vx.resize(DMG_NUM_CAP)
+	_dmg_vy.resize(DMG_NUM_CAP)
+	_dmg_amt.resize(DMG_NUM_CAP)
+	_dmg_kind.resize(DMG_NUM_CAP)
+	_dmg_life.resize(DMG_NUM_CAP)
+	_dmg_max.resize(DMG_NUM_CAP)
+	_clear_damage_numbers()
+
+
+func _clear_damage_numbers() -> void:
+	for i: int in _dmg_life.size():
+		_dmg_life[i] = 0.0
+
+
+func _ingest_damage_events(world: SimWorld) -> void:
+	if world == null or _dmg_life.size() < DMG_NUM_CAP:
+		return
+	var app := get_node_or_null("/root/App")
+	var show_dmg: bool = true
+	var show_dot: bool = true
+	if app != null and app.get("settings") != null:
+		show_dmg = bool(app.settings.damage_numbers)
+		show_dot = bool(app.settings.damage_numbers_dot)
+	if not show_dmg:
+		_clear_damage_numbers()
+		_dmg_last_run_time = world.run_time
+		_dmg_last_stage_gen = world.stage_gen
+		return
+	if world.run_time < _dmg_last_run_time or world.stage_gen != _dmg_last_stage_gen:
+		_clear_damage_numbers()
+		_dmg_last_stage_gen = world.stage_gen
+	if world.run_time <= _dmg_last_run_time:
+		return
+	_dmg_last_run_time = world.run_time
+	if world.damage_events == null:
+		return
+	var ev: DamageEventPool = world.damage_events
+	for i: int in ev.count:
+		var k: int = int(ev.kind[i])
+		if not show_dot and (k == DamageEventPool.KIND_BURN or k == DamageEventPool.KIND_BLEED):
+			continue
+		var amt: int = maxi(1, int(round(ev.amount[i])))
+		var slot: int = -1
+		for s: int in DMG_NUM_CAP:
+			if _dmg_life[s] <= 0.0:
+				slot = s
+				break
+		if slot < 0:
+			slot = _dmg_cursor
+			_dmg_cursor = (slot + 1) % DMG_NUM_CAP
+		var is_crit: bool = k == DamageEventPool.KIND_CRIT
+		var dur: float = 0.80 if is_crit else 0.62
+		_dmg_x[slot] = ev.x[i] + randf_range(-7.0, 7.0)
+		_dmg_y[slot] = ev.y[i] - randf_range(0.0, 5.0)
+		_dmg_vx[slot] = randf_range(-16.0, 16.0)
+		_dmg_vy[slot] = -48.0 if is_crit else -36.0
+		_dmg_amt[slot] = amt
+		_dmg_kind[slot] = k
+		_dmg_life[slot] = dur
+		_dmg_max[slot] = dur
+
+
+func _step_damage_numbers(dt: float) -> bool:
+	var any_active: bool = false
+	for i: int in _dmg_life.size():
+		if _dmg_life[i] <= 0.0:
+			continue
+		any_active = true
+		_dmg_life[i] = maxf(0.0, _dmg_life[i] - dt)
+		_dmg_x[i] += _dmg_vx[i] * dt
+		_dmg_y[i] += _dmg_vy[i] * dt
+		_dmg_vx[i] *= maxf(0.0, 1.0 - 4.0 * dt)
+		_dmg_vy[i] *= maxf(0.0, 1.0 - 2.6 * dt)
+	return any_active
+
+
+func _draw_damage_numbers() -> void:
+	var app := get_node_or_null("/root/App")
+	if app != null and app.get("settings") != null and not bool(app.settings.damage_numbers):
+		return
+	var font: Font = UiAtlas.body_font()
+	if font == null:
+		font = ThemeDB.fallback_font
+	if font == null:
+		return
+	for i: int in _dmg_life.size():
+		if _dmg_life[i] <= 0.0:
+			continue
+		var dur: float = maxf(_dmg_max[i], 0.001)
+		var rem_frac: float = clampf(_dmg_life[i] / dur, 0.0, 1.0)
+		var alpha: float = clampf(rem_frac / 0.35, 0.0, 1.0)
+		var k: int = int(_dmg_kind[i])
+		var txt: String = str(_dmg_amt[i])
+		var fsize: int = 13
+		var col := Color(0.96, 0.94, 0.90, alpha)
+		if k == DamageEventPool.KIND_CRIT:
+			txt = "%d!" % _dmg_amt[i]
+			fsize = 17
+			col = Color(0.976, 0.761, 0.169, alpha) # #f9c22b
+		elif k == DamageEventPool.KIND_BURN:
+			fsize = 11
+			col = Color(0.984, 0.420, 0.114, alpha) # #fb6b1d
+		elif k == DamageEventPool.KIND_BLEED:
+			fsize = 11
+			col = Color(0.910, 0.231, 0.231, alpha) # #e83b3b
+		elif k == DamageEventPool.KIND_SHIELD:
+			fsize = 12
+			col = Color(0.561, 0.827, 1.000, alpha) # #8fd3ff
+		elif k == DamageEventPool.KIND_PROC:
+			fsize = 12
+			col = Color(0.561, 0.973, 0.886, alpha) # #8ff8e2
+		var pos: Vector2 = _world_to_hud(_dmg_x[i], _dmg_y[i])
+		var draw_pos := Vector2(round(pos.x) - 32.0, round(pos.y))
+		var out_col := Color(0.0, 0.0, 0.0, alpha * 0.92)
+		_draw_layer.draw_string(font, draw_pos + Vector2(-1.0, 0.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 64.0, fsize, out_col)
+		_draw_layer.draw_string(font, draw_pos + Vector2(1.0, 0.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 64.0, fsize, out_col)
+		_draw_layer.draw_string(font, draw_pos + Vector2(0.0, -1.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 64.0, fsize, out_col)
+		_draw_layer.draw_string(font, draw_pos + Vector2(0.0, 1.0), txt, HORIZONTAL_ALIGNMENT_CENTER, 64.0, fsize, out_col)
+		_draw_layer.draw_string(font, draw_pos, txt, HORIZONTAL_ALIGNMENT_CENTER, 64.0, fsize, col)
 
 
 func _draw_monolith_indicators(world: SimWorld) -> void:
@@ -1051,27 +1228,38 @@ func _draw_overheat_arc(world: SimWorld) -> void:
 	var sweet_lo: float = clampf(float(oh_cfg.get("sweetSpotMin", 0.80)), 0.0, 0.99)
 	var sweet_hi: float = clampf(float(oh_cfg.get("sweetSpotMax", 0.99)), sweet_lo, 1.0)
 	var font: Font = ThemeDB.fallback_font
-	_draw_layer.draw_arc(center, radius, start_ang, end_ang, 28, Color(0.08, 0.06, 0.08, 0.72), 5.0, true)
+	_draw_pixel_arc(center, radius, start_ang, end_ang, 28, Color(0.08, 0.06, 0.08, 0.78), 5.0)
 	if lockout > 0.0:
 		var pulse: float = 0.55 + 0.45 * absf(sin(world.run_time * 14.0))
-		_draw_layer.draw_arc(center, radius, start_ang, end_ang, 28, Color(0.95, 0.22, 0.20, 0.85 * pulse), 5.0, true)
+		_draw_pixel_arc(center, radius, start_ang, end_ang, 28, Color(0.91, 0.23, 0.23, 0.90 * pulse), 5.0)
 		var bf_txt: String = tr("ui.hud.overheat.backfire")
 		if font != null:
 			_draw_layer.draw_string(font, center + Vector2(-46.0, radius + 16.0), bf_txt, HORIZONTAL_ALIGNMENT_CENTER, 92.0, 10, Color(1.0, 0.42, 0.36, 0.95))
 		return
 	var s_start: float = start_ang + span_ang * sweet_lo
 	var s_end: float = start_ang + span_ang * sweet_hi
-	_draw_layer.draw_arc(center, radius, s_start, s_end, 12, Color(0.32, 0.90, 0.96, 0.65), 6.0, true)
+	_draw_pixel_arc(center, radius, s_start, s_end, 10, Color(0.30, 0.85, 0.92, 0.65), 6.0)
 	var in_sweet: bool = heat >= sweet_lo and heat <= sweet_hi
-	var fill_col: Color = Color(0.95, 0.68, 0.22, 0.95)
+	var fill_col: Color = Color(0.97, 0.59, 0.09, 0.95)
 	if in_sweet:
-		fill_col = Color(0.45, 0.96, 0.98, 0.98)
+		fill_col = Color(0.56, 0.97, 0.89, 0.98)
 	elif heat >= 0.55:
-		fill_col = Color(0.96, 0.40, 0.16, 0.95)
-	_draw_layer.draw_arc(center, radius, start_ang, start_ang + span_ang * heat, 28, fill_col, 4.5, true)
+		fill_col = Color(0.92, 0.31, 0.21, 0.95)
+	_draw_pixel_arc(center, radius, start_ang, start_ang + span_ang * heat, 28, fill_col, 4.0)
 	if in_sweet and font != null:
 		var vent_txt: String = tr("ui.hud.overheat.vent")
 		_draw_layer.draw_string(font, center + Vector2(-56.0, radius + 16.0), vent_txt, HORIZONTAL_ALIGNMENT_CENTER, 112.0, 10, Color(0.55, 0.98, 1.0, 0.98))
+
+
+func _draw_pixel_arc(center: Vector2, radius: float, a0: float, a1: float, steps: int, col: Color, block_px: float) -> void:
+	if a1 <= a0 + 0.001 or steps <= 0:
+		return
+	var half: float = block_px * 0.5
+	for s: int in steps + 1:
+		var ang: float = lerpf(a0, a1, float(s) / float(steps))
+		var px: float = round((center.x + cos(ang) * radius) * 0.5) * 2.0
+		var py: float = round((center.y + sin(ang) * radius) * 0.5) * 2.0
+		_draw_layer.draw_rect(Rect2(px - half, py - half, block_px, block_px), col)
 
 
 func _draw_world_rings(world: SimWorld) -> void:

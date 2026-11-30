@@ -50,11 +50,9 @@ void fragment() {
 	vec2 uv = quantize_uv(UV, grid);
 	vec2 p = (uv * safe_size) / 32.0;
 
-	float t = (u_reduce_vfx > 0.5) ? 1.25 : TIME;
-	float speed_mul = mix(1.0, 1.65, u_hover) + u_pressed * 0.5;
-	float flow_t = t * speed_mul;
+	float flow_t = (u_reduce_vfx > 0.5) ? 1.25 : TIME;
 
-	// Underlying slow churning magma convection
+	// Underlying slow churning magma convection (constant monotonic time — no hover speed_mul jump)
 	float n1 = px_vnoise(p * 1.4 + vec2(0.0, flow_t * 0.45));
 	float n2 = px_vnoise(p * 2.9 - vec2(flow_t * 0.2, -flow_t * 0.7));
 	float magma = clamp(n1 * 0.6 + n2 * 0.4, 0.0, 1.0);
@@ -69,10 +67,10 @@ void fragment() {
 	float bubbles = clamp(max(b_large, b_small * 0.88), 0.0, 1.0);
 
 	float heat = clamp(
-		magma * 0.42 * vignette
-		+ bubbles * mix(0.68, 0.88, u_hover)
-		+ u_hover * 0.14
-		+ u_pressed * 0.26,
+		magma * mix(0.40, 0.54, u_hover) * vignette
+		+ bubbles * mix(0.66, 0.92, u_hover)
+		+ u_hover * 0.16
+		+ u_pressed * 0.24,
 		0.0,
 		1.0
 	);

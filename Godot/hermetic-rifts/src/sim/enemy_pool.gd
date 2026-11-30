@@ -62,6 +62,9 @@ var is_specialist: PackedByteArray = PackedByteArray()
 var is_mini_boss: PackedByteArray = PackedByteArray()
 var bleed_remain: PackedFloat32Array = PackedFloat32Array()
 var bleed_dps: PackedFloat32Array = PackedFloat32Array()
+var dot_burn_acc: PackedFloat32Array = PackedFloat32Array()
+var dot_bleed_acc: PackedFloat32Array = PackedFloat32Array()
+var dot_flush_cd: PackedFloat32Array = PackedFloat32Array()
 
 
 static func create(pool_cap: int) -> EnemyPool:
@@ -111,6 +114,9 @@ static func create(pool_cap: int) -> EnemyPool:
 	pool.is_mini_boss.resize(pool_cap)
 	pool.bleed_remain.resize(pool_cap)
 	pool.bleed_dps.resize(pool_cap)
+	pool.dot_burn_acc.resize(pool_cap)
+	pool.dot_bleed_acc.resize(pool_cap)
+	pool.dot_flush_cd.resize(pool_cap)
 	pool.clear()
 	return pool
 
@@ -150,6 +156,9 @@ func clear() -> void:
 		is_mini_boss[i] = 0
 		bleed_remain[i] = 0.0
 		bleed_dps[i] = 0.0
+		dot_burn_acc[i] = 0.0
+		dot_bleed_acc[i] = 0.0
+		dot_flush_cd[i] = 0.0
 
 
 func apply_slow(index: int, mul: float, duration: float) -> void:

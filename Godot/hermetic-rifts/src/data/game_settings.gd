@@ -25,6 +25,8 @@ var music_volume: float = 0.6
 var muted: bool = false
 var screenshake: bool = true
 var reduce_vfx: bool = false
+var damage_numbers: bool = true
+var damage_numbers_dot: bool = true
 var survivor_id: String = "runner"
 var daily_rite: bool = false
 var demo_mode: bool = false
@@ -59,6 +61,8 @@ static func load_or_default() -> GameSettings:
 	s.muted = bool(data.get("muted", false))
 	s.screenshake = bool(data.get("screenshake", true))
 	s.reduce_vfx = bool(data.get("reduceVfx", false))
+	s.damage_numbers = bool(data.get("damageNumbers", true))
+	s.damage_numbers_dot = bool(data.get("damageNumbersDot", true))
 	s.survivor_id = String(data.get("survivorId", "runner"))
 	s.daily_rite = bool(data.get("dailyRite", false))
 	s.demo_mode = bool(data.get("demoMode", false))
@@ -81,6 +85,8 @@ func save() -> void:
 		"muted": muted,
 		"screenshake": screenshake,
 		"reduceVfx": reduce_vfx,
+		"damageNumbers": damage_numbers,
+		"damageNumbersDot": damage_numbers_dot,
 		"survivorId": survivor_id,
 		"dailyRite": daily_rite,
 		"demoMode": demo_mode,
