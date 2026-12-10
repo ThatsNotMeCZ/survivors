@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Performance budget
 
 Design the sim around these caps. Raising a cap is a conscious change to this file plus `loop.json` / `world.json` / `obstacles.json` plus a smoke/profile.

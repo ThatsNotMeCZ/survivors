@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Pixelorama MCP
 
 Agent-driven pixel art through [Pixelorama-MCP](https://github.com/abidoo22/pixelorama-mcp) (submodule `tools/pixelorama-mcp`). Cursor talks stdio to [`tools/pixelorama-mcp-bridge/start.sh`](../../tools/pixelorama-mcp-bridge/start.sh). That process HTTP-calls Pixelorama's **pix-MCP Bridge** on `http://127.0.0.1:7373`.

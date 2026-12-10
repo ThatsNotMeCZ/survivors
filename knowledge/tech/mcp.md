@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # MCP Batch-First Policy
 
 Local MCP bridges (`godot-mcp-pro` on `:6505`, `pixelorama-mcp` on `:7373`) exist to observe live state and run one-shot actions — not to execute repetitive mutations one call at a time.

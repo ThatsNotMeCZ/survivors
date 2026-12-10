@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Godot client
 
 **Default implementation target** ([clients.md](clients.md)). Unspecified change prompts land here. Do not also edit `web/` unless the prompt names web / Phaser / itch / both.

@@ -1,3 +1,10 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Style
 
 Chunky **32px** pixel art, vessel taller than fodder (mite 24 / spitter 28). Square fallback sheets display at 40px; authored sheets keep native frame size (Homunculus 32×48). Siphon obelisks are **64×96** landmarks, taller than the vessel. Silhouette over detail. Arena camera `viewZoom` in `world.json` (2.2 on Godot) so that scale reads on 1080p.

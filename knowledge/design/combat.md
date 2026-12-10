@@ -1,3 +1,10 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Combat (locked)
 
 Verb: **A — player aims primary.**

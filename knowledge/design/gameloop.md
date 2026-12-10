@@ -1,3 +1,10 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Gameloop
 
 Target run: 15–20 minutes. Production clocks stay ~6 min/stage. **Live slice: 3 stages + finale boss**, clocks compressed for playtests.

@@ -1,3 +1,10 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Anti-idle bible
 
 VS idle is not "too much power". It is **difficulty-as-quantity**. AOE always beats quantity, so a good combo plays the game.

@@ -1,6 +1,6 @@
 # Knowledge base
 
-Canonical notes for humans and agents. Update these when a design decision lands. Do not keep lore only in chat.
+Canonical notes for humans and agents. Update these when a design decision lands. Do not keep lore only in chat. Agents: read [AGENTS.md](AGENTS.md) for where notes go, frontmatter, and what you may write without asking.
 
 Live slice (2026-11): **3 compressed stages**, 2 vessels, 13 items (6 locked), Shielder + Noxious elites, dedicated boss duels. **Default implementation target is Godot** (`Godot/hermetic-rifts/`). itch.io still ships Phaser in `web/`; do not edit `web/` unless the prompt names web / Phaser / itch / both ([tech/clients.md](tech/clients.md)). Godot numbers live in `Godot/hermetic-rifts/data/catalog/*.json` (same schema as `web/src/data/*.json`).
 
@@ -14,7 +14,18 @@ Live slice (2026-11): **3 compressed stages**, 2 vessels, 13 items (6 locked), S
 | [design/style.md](design/style.md) | Art and readability |
 | [design/combat.md](design/combat.md) | Aimed primary (locked A) |
 | [design/future.md](design/future.md) | Co-op, Workshop, loc, controller, mobile — do not block |
-| [design/open-questions.md](design/open-questions.md) | Settled decisions |
+
+## Decisions
+
+| File | What it answers |
+|---|---|
+| [decisions/_index.md](decisions/_index.md) | Locked ADRs. Accepted files are immutable |
+
+## Learnings
+
+| File | What it answers |
+|---|---|
+| [learnings/_index.md](learnings/_index.md) | Debugging gotchas. Empty until an agent records one |
 
 ## Tech
 

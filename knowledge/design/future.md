@@ -1,6 +1,13 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Future platforms
 
-The live slice is solo Phaser on itch. Co-op, Steam Workshop, touch, and extra languages wait for a later change that names that work. Code that ships now must not block the contracts below.
+The itch.io ship is solo Phaser in `web/`. Default implementation work is Godot in `Godot/hermetic-rifts/` ([clients.md](../tech/clients.md)). Co-op, Steam Workshop, touch, and extra languages wait for a later change that names that work. Code that ships now must not block the contracts below.
 
 Anti-idle ([anti-idle.md](anti-idle.md)) still wins: no auto-aim on primary for touch or a second player.
 

@@ -1,3 +1,10 @@
+---
+type: release
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Plán publikace a propagace demo verze na itch.io — *Hermetic Rifts*
 
 Tento dokument slouží jako kompletní checklist, stylistický manuál (napojený přímo na paletu z `web/src/ui/theme.css`), copywritingový balíček a marketingový playbook pro vydání hratelného HTML5 dema **Hermetic Rifts** na itch.io.

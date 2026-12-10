@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Stack
 
 Two clients, one design ([clients.md](clients.md)). **Default work is Godot.** Phaser `web/` is the itch ship and opt-in for agents.

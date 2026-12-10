@@ -1,3 +1,10 @@
+---
+type: release
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # GX.games and Kongregate promo packs
 
 Listing copy and images for the Phaser web demo live in `promo/gx-games/` and `promo/kongregate/`. Paste from those READMEs. This file only records where the packs live and how to recapture them.

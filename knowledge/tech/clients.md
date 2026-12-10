@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Clients
 
 Two clients share one design. **Default implementation target is Godot.** **Phaser in `web/`** ships itch.io HTML5 and stays frozen unless a prompt names it. **Godot 4.7 typed GDScript in `Godot/hermetic-rifts/`** is the native Steam/desktop sibling and the client agents change. Do not rewrite the web client in Godot. Godot web export is possible; itch is not that build.

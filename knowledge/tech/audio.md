@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Audio
 
 Files live in `web/public/audio/`. Phaser stays `audio.noAudio: true` — the hall boots before Phaser, so playback is a Web Audio bus in `web/src/audio/`. Settings (master / SFX / music / mute) drive that bus live.

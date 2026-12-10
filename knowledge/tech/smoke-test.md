@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # GPU smoke test
 
 First gate before gameplay. **Passed** 2026-10-20: 20k dots, 1080p, WebGL, 60 fps.

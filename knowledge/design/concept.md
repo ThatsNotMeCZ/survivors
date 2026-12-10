@@ -1,3 +1,10 @@
+---
+type: design
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Concept — Stage Director
 
 Title: **Hermetic Rifts**. Hybrid of Vampire Survivors **pacing** and Risk of Rain 2 **pressure**.

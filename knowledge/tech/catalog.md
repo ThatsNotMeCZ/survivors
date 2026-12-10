@@ -1,3 +1,10 @@
+---
+type: tech
+status: active
+updated: 2026-12-10
+tags: []
+---
+
 # Catalog
 
 Godot numbers live in `Godot/hermetic-rifts/data/catalog/*.json`. Same schema as `web/src/data/*.json`. Numbers do not belong in sim classes. Do not invent a second schema.
