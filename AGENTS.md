@@ -1,36 +1,36 @@
 # AGENTS
 
-2D survivor-like (Vampire Survivors pacing + Risk of Rain 2 director). Two clients, one design. **Default work is Godot 4.7 typed GDScript in `Godot/`**. Phaser itch client in `web/` is opt-in (prompt must name web / Phaser / itch / both).
+2D survivor-like (Vampire Survivors pacing + Risk of Rain 2 director). **Sole active client is Godot 4.7 typed GDScript in `Godot/hermetic-rifts/`**. The legacy Phaser HTML5 prototype in `web/` is permanently closed and archived (ADR `0015`); do not edit `web/`.
 
 ## Read first
 
-1. `knowledge/README.md` — design + tech canon
-2. `knowledge/AGENTS.md` — where notes go; ADRs; learnings
-3. `knowledge/tech/clients.md` — default Godot; who ships what
-4. `.cursor/rules/` — hard constraints (`godot-default.mdc`, `mcp-batch-first.mdc`)
-5. `Godot/AGENTS.md` + `knowledge/tech/godot.md` — Godot client (typed GDScript, file/script scenes, live MCP `godot-mcp-pro`)
-6. `web/AGENTS.md` — Phaser client (only when the prompt names web)
-7. `knowledge/tech/mcp.md` + `knowledge/tech/pixelorama-mcp.md` — batch-first MCP policy & Pixelorama pipeline
+1. `knowledge/README.md` - design + tech canon
+2. `knowledge/AGENTS.md` - where notes go; ADRs; learnings
+3. `knowledge/tech/clients.md` - Godot-only client ownership (web closed)
+4. `.cursor/rules/` - hard constraints (`godot-default.mdc`, `godot.mdc`, `mcp-batch-first.mdc`)
+5. `Godot/AGENTS.md` + `knowledge/tech/godot.md` - Godot client (typed GDScript, file/script scenes, live MCP `godot-mcp-pro`)
+6. `knowledge/tech/mcp.md` + `knowledge/tech/pixelorama-mcp.md` - batch-first MCP policy & Pixelorama pipeline
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `knowledge/` | design, tech, ADRs, learnings |
-| `changelog/` | player-facing updates |
-| `promo/` | store / itch assets |
-| `tools/` | art pipeline (Pixelorama + MCP, WIP) |
+| `Godot/hermetic-rifts/` | Sole active game client (Godot 4.7 typed GDScript) |
+| `knowledge/` | Design, tech, ADRs, learnings |
+| `changelog/` | Player-facing updates |
+| `tools/` | Art pipeline (`tools/pixelorama/`) & MCP bridges |
 | `tools/pixelorama-mcp/` | Pixelorama MCP submodule (stdio via `tools/pixelorama-mcp-bridge/`) |
-| `sources/` | raw audio packs |
-| `Godot/` | Default client. Godot 4.7 typed GDScript. Project root: `Godot/hermetic-rifts/` |
-| `web/` | Phaser 4 + TypeScript + Vite itch HTML5. Opt-in only. |
+| `sources/` | Raw audio packs |
+| `web/` | **Closed / archived** legacy Phaser HTML5 prototype (do not edit) |
 
 Clone with submodules (`git clone --recurse-submodules` or `git submodule update --init tools/pixelorama-mcp`). Pixelorama MCP: [knowledge/tech/pixelorama-mcp.md](knowledge/tech/pixelorama-mcp.md).
 
-## Commands (Godot, default)
+## Commands (Godot)
 
 ```bash
+godot --headless --path Godot/hermetic-rifts -s res://tests/qa_suite.gd
 godot --headless --path Godot/hermetic-rifts -s res://src/smoke/loop_smoke.gd
+godot --headless --path Godot/hermetic-rifts --quit-after 60
 ```
 
 ## Commands (Pixelorama MCP)
@@ -40,14 +40,3 @@ git submodule update --init tools/pixelorama-mcp
 curl -sf http://127.0.0.1:7373/health   # Pixelorama + pix-MCP Bridge
 ./tools/pixelorama/publish-sprite.sh entity frost-mite
 ```
-
-## Commands (web, opt-in)
-
-```bash
-cd web
-bun install
-bun run dev           # http://127.0.0.1:8080
-bun run smoke:loop
-```
-
-Phaser 4 skills (web-only tasks): `web/node_modules/phaser/skills/` (`v4-new-features`, `v3-to-v4-migration`).

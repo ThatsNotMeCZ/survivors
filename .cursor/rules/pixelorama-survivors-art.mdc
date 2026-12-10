@@ -1,6 +1,6 @@
 ---
 description: Hermetic Rifts pixel-art style, Resurrect 64 + black, keep sprite noise
-globs: tools/pixelorama/**,web/public/sprites/**,Godot/hermetic-rifts/assets/sprites/**
+globs: tools/pixelorama/**,Godot/hermetic-rifts/assets/sprites/**
 alwaysApply: false
 ---
 

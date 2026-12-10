@@ -1,17 +1,17 @@
 # Agent guide
 
-Durable design and tech memory for humans and agents. Code lives in `Godot/` (default) and `web/` (opt-in). Repo-local commands stay in the root `AGENTS.md` and `Godot/AGENTS.md`. Cross-cutting truth lives here.
+Durable design and tech memory for humans and agents. All active code lives in `Godot/hermetic-rifts/` (Godot 4.7 typed GDScript). The legacy Phaser client in `web/` is permanently closed and archived ([0015-godot-only-close-web](decisions/0015-godot-only-close-web.md)). Repo-local commands stay in the root `AGENTS.md` and `Godot/AGENTS.md`. Cross-cutting truth lives here.
 
 ## Layout
 
 | Folder | Holds | Naming |
 |---|---|---|
 | `design/` | What the game is, combat, loop, anti-idle, future contracts | kebab-case topic (`combat.md`) |
-| `tech/` | Clients, stack, catalog, sprites, audio, MCP | kebab-case topic (`godot.md`) |
+| `tech/` | Client, stack, catalog, sprites, audio, MCP, smoke | kebab-case topic (`godot.md`) |
 | `decisions/` | ADRs. Accepted files are immutable | `NNNN-kebab-title.md` |
 | `learnings/` | One gotcha per note | kebab-case symptom |
 | `templates/` | `decision.md` and `learning.md` | fixed names |
-| root | Release notes (`itch-io-release-plan.md`, `gx-kong-promo.md`) | kebab-case |
+| root | Archived web release notes (`itch-io-release-plan.md`, `gx-kong-promo.md`) | kebab-case |
 
 `README.md` indexes every living note. The matching `design/` or `tech/` file is the spec.
 
@@ -25,11 +25,11 @@ An ADR records the choice. The matching design or tech file owns the full rule. 
 
 ## Where notes go
 
-- **Design change → the owner in `design/`.** Update it in the same change as the code. `combat.md`, `gameloop.md`, `anti-idle.md`, `concept.md`, `style.md`, `future.md`.
-- **Client, catalog, MCP, sprites, audio, smoke → the owner in `tech/`.** Same change as the code.
-- **Non-obvious, reusable debugging lesson → `learnings/`.** Symptom, cause, fix, path to the code.
-- **Choice between real alternatives, approved by the user → ADR in `decisions/`.** Next free id is one above the highest `NNNN`.
-- **Undocumented rule found in code → update the relevant `design/` or `tech/` file.** If it was a locked choice, that update needs a new ADR.
+- **Design change -> the owner in `design/`.** Update it in the same change as the code. `combat.md`, `gameloop.md`, `anti-idle.md`, `concept.md`, `style.md`, `future.md`.
+- **Client, catalog, MCP, sprites, audio, smoke -> the owner in `tech/`.** Same change as the code.
+- **Non-obvious, reusable debugging lesson -> `learnings/`.** Symptom, cause, fix, path to the code.
+- **Choice between real alternatives, approved by the user -> ADR in `decisions/`.** Next free id is one above the highest `NNNN`.
+- **Undocumented rule found in code -> update the relevant `design/` or `tech/` file.** If it was a locked choice, that update needs a new ADR.
 
 Do not keep lore only in chat. Do not add a second copy of a rule in a new file beside the owner.
 
@@ -65,7 +65,7 @@ tags: []
 ## Diagrams
 
 - Use Mermaid, inline in the note it explains. No image exports, no separate diagram files.
-- Pick the type by purpose: `flowchart` (loop, client split), `stateDiagram-v2` (phases), `sequenceDiagram` (input to sim).
+- Pick the type by purpose: `flowchart` (loop, progression), `stateDiagram-v2` (phases), `sequenceDiagram` (input to sim).
 - Keep each diagram small, roughly 8 nodes. When the facts in a note change, update its diagram in the same edit.
 
 ## Limits

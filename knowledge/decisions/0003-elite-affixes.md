@@ -2,11 +2,11 @@
 type: decision
 id: "0003"
 date: 2026-11-11
-status: accepted
+status: superseded
 updated: 2026-12-10
 tags: [combat, director]
 supersedes:
-superseded_by:
+superseded_by: "0017"
 ---
 
 # Elite affixes Shielder and Noxious

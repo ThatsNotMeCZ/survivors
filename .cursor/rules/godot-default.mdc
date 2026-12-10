@@ -1,14 +1,12 @@
 ---
-description: Default implementation target is Godot; web only when named
+description: Sole active client is Godot 4.7; web/ is permanently closed
 alwaysApply: true
 ---
 
-# Default client: Godot
+# Active client: Godot only
 
-Every implement / fix / change / playtest prompt targets **Godot 4.7** in `Godot/hermetic-rifts/` unless the user names **web**, **Phaser**, **itch**, or **both clients**.
+Every implement, fix, change, or playtest prompt targets **Godot 4.7** in `Godot/hermetic-rifts/` exclusively (`knowledge/decisions/0015-godot-only-close-web.md`).
 
-- Do: GDScript, file/scripted `.tscn`/`.tres`, `locale/*.csv`, Godot catalog at `Godot/hermetic-rifts/data/catalog/`, Godot smoke / playtest (MCP for live state/screenshots).
-- Do not: edit `web/` (Phaser, TypeScript, HTML/CSS, web smoke, itch zip).
-- Design still updates `knowledge/` in the same change. Do not keep a Godot-only design fork in chat.
-- Catalog numbers for a Godot-default task live in the Godot JSON copy. Do not also patch Phaser sim/view/UI.
-- Shared assets (sprites, audio, knowledge) may be read from the repo; do not author a second sheet set.
+- Do: GDScript, file/scripted `.tscn`/`.tres`, `locale/*.csv`, Godot catalog at `Godot/hermetic-rifts/data/catalog/`, Godot assets at `Godot/hermetic-rifts/assets/`, Godot smoke / QA (`tests/qa_suite.gd`, `src/smoke/loop_smoke.gd`).
+- Do not: edit `web/` (Phaser, TypeScript, HTML/CSS, web smoke, itch zip) or run `tools/sync-godot-content`. The `web/` prototype is permanently closed and archived.
+- Design updates land in `knowledge/` in the same change.

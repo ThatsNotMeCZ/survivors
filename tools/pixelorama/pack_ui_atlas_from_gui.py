@@ -9,11 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "tools/pixelorama/export/gui_agent.png"
 DESTS = [
-    ROOT / "web/public/sprites/ui/atlas.png",
     ROOT / "Godot/hermetic-rifts/assets/sprites/ui/atlas.png",
 ]
 JSON_PATHS = [
-    ROOT / "web/public/sprites/ui/atlas.json",
     ROOT / "Godot/hermetic-rifts/assets/sprites/ui/atlas.json",
 ]
 

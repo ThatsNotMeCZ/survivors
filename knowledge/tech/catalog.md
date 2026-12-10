@@ -7,152 +7,136 @@ tags: []
 
 # Catalog
 
-Godot numbers live in `Godot/hermetic-rifts/data/catalog/*.json`. Same schema as `web/src/data/*.json`. Numbers do not belong in sim classes. Do not invent a second schema.
+Canonical numbers live in `Godot/hermetic-rifts/data/catalog/*.json` (loaded by `Godot/hermetic-rifts/src/data/catalog.gd`). Numbers do not belong in sim classes.
 
-A default (Godot-only) number or content change edits the Godot JSON copy and Godot sim. Do not also patch Phaser unless the prompt names web / both. Syncing `web/src/data/*.json` waits for that opt-in.
-
-Phaser reads JSON `name` / `lore` / `title` as English display. Godot looks up `item.{id}.name` (and the sibling keys in [design/future.md](../design/future.md)) via `tr()`. Keep the JSON fields so a later web sync stays valid.
+Player-facing display strings in Godot come from `Godot/hermetic-rifts/locale/en.csv` via `tr("KEY")` ([design/future.md](../design/future.md), [0010-localization-godot-only](../decisions/0010-localization-godot-only.md)). Keep `name` / `lore` / `title` fields in catalog JSON as structured fallback/reference metadata.
 
 | File | Contains |
 |---|---|
-| `world.json` | map size (`arenaRadius` 3000, `width`/`height` 6000 on Godot), camera `viewZoom` 2.2, border insets, default survivor/enemy, projectile pool |
-| `loop.json` | stages (incl. `kicker`, `lore`), director (`spawnMin` 920, `spawnMax` 1800 on Godot), XP curve (`xpBase` 32, `xpGrowth` 1.30), teleporter (`minDistFromCenter` 1200, `maxDistFromCenter` 2400, `ruptureKnockbackImpulse` 580 on Godot), overheat (`backfireKnockbackImpulse` 450 on Godot), caps, elite affixes, `loreDropChance`, rarity weights, portal `portalRadius` 70 (enter on interact / E only), `deathLinger` 2.0 |
-| `obstacles.json` | typed `props` registry (`furnace`, `frozen-bollard`, etc.) with `function` & `vfx`, weighted `biomes.*.props` lists, `prop / hazard / volatile / vent` counts (`48 / 26 / 30 / 12` on Godot), radii, keep-outs (`borderPad` 320, `playerKeepOut` 400, `teleporterKeepOut` 460, `minSpacing` 250; circular `rimPad` 280, `minSpacing` 240 on Godot), biome display names |
-| `crucible_upgrades.json` | Godot persistent meta upgrades (`divination-reroll` 40/75/140, `exorcism-banish` 50/110, `fixation-lock` 50/110, `distillation-attunement` 30/60/100/150/210, `tonic-buffer` 45/90/150, `bellows-valve` 45/95/160, `ascension-seals` 60/110/175/250/350) |
-| `survivors.json` | stats, 4 skill slots, starting items, view, optional `unlock` |
-| `skills.json` | primary / secondary / utility / special |
-| `entities.json` | fodder / elite-host / boss, tags, AI (`chase`, `ranged`, `sniper`, `boss`), contact DPS, rewards, view, `title` + `lore` |
-| `items.json` | stackable hooks (`add` / `pct` / `on-kill` / `on-crit`) plus display `name` / `lore` / optional `unlock` |
+| `world.json` | `arenaShape: "circle"`, `arenaRadius: 2500`, `arenaRimThickness: 24`, `width/height: 4000`, `viewZoom: 2.2`, `maxProjectiles: 160`, `defaultSurvivor: "runner"`, `defaultEnemy: "ember-mite"` |
+| `loop.json` | `stages` (4 main) + `specialStages` (3), XP curve (`xpBase: 22`, `xpGrowth: 1.22`), caps (`maxFodder: 42`, `maxElites: 8`, `maxSpecialists: 6`, `maxGems: 999`), `director`, `teleporter` (`spawnFromStart: true`, `ritualTiers`, `outsideDecayRate`, `ruptureKnockbackImpulse: 720`), `overheat`, `drops`, `essenceEconomy`, `mercuryGeode`, `eliteAffixes` (4), `difficulty` (`perSecond: 0.002`, `stageBonus: 0.12`, `speedPerCoeff: 0.035`), `rarityWeight`, `loreDropChance`, `portalRadius: 70`, `deathLinger: 2.0` |
+| `obstacles.json` | `counts` (`prop: 48`, `hazard: 26`, `volatile: 30`), `dynamicHazards: 8`, `circularPlacement` (`rimPad: 280`, `playerKeepOut: 400`, `teleporterKeepOut: 460`, `minSpacing: 240`), 15 typed `props`, `hazard`, `volatile`, `alchemicalVent` (`count: 12`), `siphonObelisk` (`2-3`), `sealedMonolith` (`0.35` chance), `alchemyReactions`, and `biomes` (7 chambers) |
+| `crucible_upgrades.json` | 7 persistent Essence upgrades: `divination-reroll` (140/320/620), `exorcism-banish` (220/520), `fixation-lock` (260/600), `distillation-attunement` (120/240/420/680/1050), `tonic-buffer` (160/360/700), `bellows-valve` (180/400/780), `ascension-seals` (320/620/1040/1600/2500) |
+| `survivors.json` | 4 vessels with stats, A/B skill slots (`skills` + `altSkills`), starting items, view, optional `unlock` |
+| `skills.json` | 32 skills across 4 vessels (`primary`, `secondary`, `utility`, `special`) |
+| `entities.json` | 17 entries (fodder, specialists, constructs, `rift-guardian` mini-boss, 6 bosses), tags, `ai`, contact DPS, rewards, view, `title` + `lore` |
+| `items.json` | 26 items (`add` / `pct` / `on-kill` / `on-crit` / `on-hit` / `on-utility` / `on-critical-vent` hooks), rarity, optional `unlock` |
+| `stages.json` | Stage definitions mirrored with `loop.json` (`stages` + `specialStages`) |
 
-Godot loader: `Godot/hermetic-rifts/src/data/` (same JSON keys). Web schema (opt-in): `web/src/data/schema.ts`. Web loader: `web/src/data/catalog.ts` (version check, unique ids, skill refs, stage entity roles, unlock refs).
+## Skill slots and implemented effects (`src/sim/sim_skills.gd`)
 
-## Skill slots
+Slots: `primary` (`hold` or `press`), `secondary` (`press`), `utility` (`press`), `special` (`press`).
 
-`primary` LMB · `secondary` RMB · `utility` Shift/Space · `special` Q
+16 implemented effect types:
+- `projectile` - aimed projectile (optional `pierce`, `flyOver`, `impactRadius`, `split`, etc.)
+- `dash` - directional burst + i-frames (optional `decoyDuration` for Ash Step)
+- `self-slow` - temporary speed multiplier during cast
+- `delayed-strike` - ground telegraph followed by AoE strike at target
+- `slow-line` - ground seam applying fodder-only slow + burn/damage
+- `tether` - pierces/burns fodder along line and binds/roots first elite or boss hit
+- `melee-arc` - sweeping close-quarters arc (`Incense Flail`, `Crucible Cleave`, `Cinder Flail`)
+- `harpoon` - piercing tether-pull hook (`Slag Harpoon`)
+- `calcinatio-slam` - leap/slam AoE (`Calcinatio Slam`)
+- `prism` - refracting prism beam/split (`Prism Lance`, `Prism Refraction`)
+- `solar-beam` - channeled directional solar beam (`Solar Convergence`)
+- `parry` - timed counter stance (`Quicksilver Parry`)
+- `censure-bell` - radial ward/stun pulse (`Censure Bell`)
+- `iron-bulwark` - temporary armor/mitigation guard (`Iron Bulwark`)
+- `celestial-swap` - spatial swap/blink (`Celestial Swap`)
+- `nova-burst` - radial burst (`Mercurial Tempest`, `Penitent Pyre`, `Kiln Overdrive`)
 
-`input`: `hold` or `press` (rising edge).
+Unknown effect types are errors. Adding a new effect requires adding the case in `src/sim/sim_skills.gd` and documenting it here.
 
-## Implemented effects
+## Survivors (4 vessels, 32 skills)
 
-- `projectile` — aimed bolt. Optional `pierce`, `flyOver`, `impactRadius` (mortar lands at cursor, ignores enemies in flight)
-- `dash` — move burst + i-frames. Optional `decoyDuration` (fodder-only aggro dummy)
-- `self-slow` — player speed mul for a duration
-- `delayed-strike` — telegraph, then small-radius AoE at cursor
-- `slow-line` — brimstone seam; fodder-only slow
-- `tether` — pierces and burns lesser enemies along its path; roots first elite/boss hit with an active burning tether chain. Fodder touching the active chain also burn. Miss wastes the cooldown
-
-Unknown `type` throws at boot. To add one (Godot default): case in Godot sim + JSON in `Godot/hermetic-rifts/data/catalog/` → this list. Web `schema.ts` + `sim/skills.ts` only when the prompt names web / both.
-
-## Survivors
-
-| id | Display | Role | Unlock |
+| id | Display | Title | Unlock |
 |---|---|---|---|
-| `runner` | Homunculus | Fast skirmisher. Bolt, Piercing Aether, Phase Step, Crucible Cull | Default |
-| `penitent` | The Penitent | Caster/controller. Censer Lob, Brimstone Line, Ash Step, Condemnation Tether | `boss-kill` Frost Sovereign in Rime Dock |
+| `runner` | Homunculus | The Runner | Default |
+| `penitent` | The Penitent | The Caster | `boss-kill` Frost Sovereign in `rime-dock` |
+| `flagellant` | The Flagellant | The Crucible Zealot | `boss-kill` Cinder Heart x10 |
+| `astromancer` | The Astromancer | The Celestial Seer | `low-hp-boss-kills`: 3 Seal Guardians in one working below 10% HP |
 
-## Items
+Each vessel carries 4 primary/secondary/utility/special skills (`skills`) and 4 alternate skills (`altSkills`), selectable in The Hall (`4×2` grid).
 
-Hooks only. Common and Uncommon items are purely positive building blocks. Rare and Lunar items are powerful double-edged trade-offs. Equip via `startingItems` or level-up overlay. Slice: **13 items** in `items.json`. Ids stay kebab-case; `name` / `lore` are player-facing Dark Hermetic copy. `on-kill` heals current HP on `killEnemy` (clamped to max); `on-crit` refunds cooldown seconds — neither is a stat in `resolveStats`. Base crit is 5% / ×2 unless a survivor overrides it.
+## Items (26 total: 12 unlocked, 14 locked)
 
-Locked items (`unlock`) stay out of the level-up offer until `records.ts` says the condition is met. 7 items start unbound; 6 are gated.
+Hook ops (`src/sim/stats.gd`): `add`, `pct`, `on-kill`, `on-crit`, `on-hit`, `on-utility`, `on-critical-vent`. Base crit is `5%` / `×2.0` unless overridden. `philosophers-catalyst` has `secretVaultOnly: true` (granted upon clearing Aether Vault, not in normal level-up drafts).
 
 | id | Display | Rarity | Hook | Unlock |
 |---|---|---|---|---|
-| `glass-cannon` | Vitriol Veins | rare | +55% damage, −25% max HP | — |
-| `goat-hoof` | Cloven Sinew | common | +15% speed | — |
-| `brittle-plate` | Slag Carapace | common | +12% armor | — |
-| `hair-trigger` | Spasmodic Nerve | uncommon | −15% cooldown | — |
-| `overclock` | Bellows Heart | uncommon | +22% AoE radius, +20% projectile speed | Slay the Cinder Heart |
-| `wax-wings` | Waxen Pinions | common | +35% hazard ward | — |
-| `hungry-clip` | Parasitic Alembic | rare | +2.5 HP/s regen, +35% rite duration, +25% hurtbox | Slay 10 elites |
-| `lead-core` | Lead Plumbum | common | +25 max HP | — |
-| `mercury-vial` | Quicksilver Draught | uncommon | +35% essence magnet, +15% essence XP | — |
-| `calcined-lens` | Astrologer's Ocular | rare | +25% crit chance, −0.25s CD on crit, −15% speed | Slay 300 Dross |
-| `salt-ward` | Salt Effigy | common | −12% hurtbox | Clear the Cinder Yard |
-| `lunar-tithe` | Pale Moon Covenant | lunar (weight 0.08) | +60% elite & boss damage, +75% crit damage, −25% armor, −25% essence XP | Clear the Rime Dock |
-| `cinnabar-leech` | Cinnabar Leech | common | +0.3 HP on kill | Slay 100 Dross |
+| `glass-cannon` | Vitriol Veins | rare | +55% damage, -25% max HP | - |
+| `goat-hoof` | Cloven Sinew | common | +15% speed | - |
+| `brittle-plate` | Slag Carapace | common | +12% armor | - |
+| `hair-trigger` | Spasmodic Nerve | uncommon | -15% cooldown | - |
+| `overclock` | Bellows Heart | uncommon | +22% AoE radius, +20% projectile speed | `boss-kill`: Slay the Cinder Heart |
+| `wax-wings` | Waxen Pinions | common | +35% hazard ward | - |
+| `hungry-clip` | Parasitic Alembic | rare | +1.0 HP/s regen, +35% control duration, +25% hurtbox | `elite-kills`: Slay 10 Noxious Elites |
+| `lead-core` | Lead Plumbum | common | +25 max HP | - |
+| `mercury-vial` | Quicksilver Draught | uncommon | +35% pickup radius, +15% XP gain | - |
+| `calcined-lens` | Astrologer's Ocular | rare | +25% crit chance, -0.25s CD on crit, -15% speed | `total-kills`: Slay 300 Dross |
+| `salt-ward` | Salt Effigy | common | -12% hurtbox | `stage-clear`: Clear the Cinder Yard |
+| `lunar-tithe` | Pale Moon Covenant | lunar | +60% elite/boss damage, +75% crit damage, -25% armor, -25% XP gain | `stage-clear`: Clear the Rime Dock |
+| `cinnabar-leech` | Cinnabar Leech | common | +0.3 HP on kill | `total-kills`: Slay 100 Dross |
+| `philosophers-catalyst` | Philosopher's Catalyst | rare | +25% damage, +12% crit chance (`stack: "none"`, `secretVaultOnly`) | Aether Vault clear reward |
+| `alchemists-loupe` | Alchemist's Loupe | common | +10% crit chance | - |
+| `serrated-stylus` | Serrated Stylus | common | `on-hit` vitriolBleed `0.12` | - |
+| `quicksilver-caltrops` | Quicksilver Caltrops | common | `on-utility` drop `3` caltrops | - |
+| `fulminate-pinch` | Fulminate Pinch | uncommon | +0.40 crit damage | - |
+| `ashen-bellows` | Ashen Bellows | common | +25% heat decay multiplier | `run-critical-vents`: 5 Critical Vents in one working |
+| `lodestone-seal` | Lodestone Seal | common | +20% circle/obelisk charge rate | `stage1-circle-clear-under-sec`: Stage 1 circle before 3:00 |
+| `sanguine-lancet` | Sanguine Lancet | uncommon | `on-crit` heal `3.0` HP | `stage-crits`: 30 Critical Strikes in one chamber |
+| `phosphor-gland` | Phosphor Gland | uncommon | `on-kill` corpse blast `1.20` | `volatile-elite-kill`: Slay an Elite with a Volatile |
+| `homunculus-sting` | Homunculus Sting | uncommon | `on-hit` `0.10` homing dart proc | `sealed-monolith-pickup`: Break seals of a Sealed Monolith & claim relic |
+| `leyden-coil` | Leyden Coil | uncommon | `on-hit` `0.15` chain arc proc | `run-flawless-lightning-elites`: Slay 3 Chain Lightning Elites without being hit by their lightning |
+| `unstable-retort` | Unstable Retort | rare | `on-critical-vent` `5` homing shards, +35% heat gain | `boss-kill-with-3-backfires`: Trigger 3 Backfires in one Guardian duel & win |
+| `janus-scale` | Janus Scale | lunar | +1.25 crit damage, -40% non-crit damage | `boss-kill-with-lunar`: Slay any Guardian while bearing a Lunar relic |
 
-`unlock` types: `stage-clear` · `boss-kill` · `total-kills` · `elite-kills` · `victories`. Schema in `schema.ts`; progress in `web/src/ui/records.ts`.
+## Entity AI and Boss kits (`entities.json`)
 
-Display names elsewhere: survivor `runner` → **Homunculus**; `penitent` → **The Penitent**; skill `bolt` → **Ignis Bolt**; skill `dash` → **Phase Step**; XP gems → **Mercury Drops** / Essence.
+9 AI types (`src/sim/sim_enemies_step.gd` + `sim_boss.gd`):
+- `chase` (`ember-mite`, `frost-mite`)
+- `ranged` (`ember-spitter`, `frost-spitter`)
+- `sniper` (`enemy-astral-sniper`) - 1.5s locked sightline telegraph, pillar-blocked hitscan
+- `cleaver` (`ember-chaser`, `frost-warden`) - 0.65s fissure windup, 120° slam
+- `charger` (`slag-hound`) - telegraphed dash; stuns for 0.8s on pillar collision
+- `hexer` (`aether-hexer`) - delayed slowing gravity ring (`1.1s` delay, `r=44`)
+- `spire` (`voltaic-spire`) - tethered galvanic construct (`speed: 0`)
+- `rift_warden` (`rift-guardian`) - Sealed Monolith mini-boss (cleave + radial rift nova + 6 bolts)
+- `boss` - dedicated Seal Guardian AI with attack types `bolt`, `fan`, `geyser` (and `meteor`), `cone`, `prison`, `pulse`, `laser`, `dash_slam`, `chain_anchor`, `ring_wave`, `summon`
 
-## Entity AI
-
-- `chase` — seek player (fodder peel toward an Ash Step decoy if one is live)
-- `ranged` — keep `keep`–`range`, windup telegraph, then `projectile` bolt (enemy team)
-- `sniper` — stay at `keep`, 1.5s laser telegraph locked to a committed far heading at windup start (no mid-windup tracking; holds position during windup), hitscan. Pillars block. Directed separately (`sniperCost`, `maxSnipers` 3)
-- `cleaver` — melee enemy (`triggerRange`, `windup`, `arcDeg`, `slashRadius`, `cooldown`, `damage`, optional `fx`: `"ember"` | `"rime"`). Telegraphs cone fissures then sweeps a pixel-snapped slash via `cleave_slash.gdshader`
-- `boss` — dedicated duel AI. `keep` range, optional `enrage` (`hpPct` + `cooldownMul`), `attacks[]` with per-attack `anim` + windup. Types: `bolt`, `fan`, `meteor` (+ optional lava/frost `pool`), `cone`, `prison`, `pulse`, `laser` (tracking beam + trail pools), `summon` (`entity`, `count`, `maxAlive`). Optional `initialCooldown` overrides the default first-cast delay. Optional `recovery` floors every other attack's remaining cooldown when that attack resolves (pulse: end of windup; laser: end of channel). Cases live in Godot `src/sim/sim_boss.gd` + `sim_boss_hazards.gd` (Phaser `sim/boss.ts` + `sim/boss-hazards.ts` on a web-named task)
-
-Elites are not catalog rows. Any non-boss spawn can mutate; the elite then rolls **50/50 Shielder vs Noxious** (`sim/enemies.ts`).
-
-- **Shielder** — regenerating Aether Shield (`shielder.percentHp` 0.30 of max HP, recharges after `delay` 5s unharmed). Azure outline shader.
-- **Noxious** — contact slow (`×0.5` for 1.1s). On death, 0.5s corpse telegraph, pop (`r=40`, 8 dmg), then a **temporary acid pool** (`hazard`, `poolDuration` 6s, up to `dynamicHazards` 8 live). Viridian overlay shader.
-
-Unknown `ai.type` is a catalog/schema miss; add the JSON shape then a case in `sim/enemies.ts` (or `sim/boss.ts` for `boss`).
-
-## Boss kits (live)
-
-Director credit spawns halt for the whole duel. Enrage at 50% HP (cooldown ×0.75; Frost Emperor ×0.72). Only Frost Sovereign summons; Cinder Heart and Frost Emperor are kit-only duels.
-
-| Stage | Boss | Attacks |
-|---|---|---|
-| Cinder Yard | Cinder Heart | Slag Spray (`fan`), Falling Clinker (`meteor` + lava pool r=80). HP 1100. No brood |
-| Rime Dock | Frost Sovereign | Cryo Lance (`bolt`), Glacial Sweep (`cone`), Rime Prison (`prison`), Rime Brood (`frost-mite` ×2, max 3) |
-| Glacial Tomb | Frost Emperor | Glacial Spear (`bolt`), Absolute Zero Pulse (`pulse` r=420, `initialCooldown` 8, `recovery` 1.2), Aether Laser (`laser` + trail pools, `recovery` 1.2). No brood |
-
-## Stages
-
-`loop.json` `stages[]`. Each stage points at fodder / elite-host / boss ids. Optional `ranged` fodder id + `rangedChance`. Optional `sniper` id.
-
-| id | Display | Kicker | Fodder / ranged / elite-host / boss |
+| Chamber | Boss id | Display | Attacks |
 |---|---|---|---|
-| `cinder-yard` | Cinder Yard | Nigredo & Calcination | `ember-mite` / `ember-spitter` 0.22 / `ember-chaser` / `cinder-heart` |
-| `rime-dock` | Rime Dock | Albedo & Fixation | `frost-mite` / `frost-spitter` 0.22 / `frost-warden` / `frost-sovereign` |
-| `glacial-tomb` | Glacial Tomb | Rubedo & The Great Seal | `frost-mite` / `frost-spitter` 0.28 / `frost-warden` / `frost-emperor` |
+| `cinder-yard` | `cinder-heart` | Cinder Heart | Slag Spray (`fan`), Slag Geyser (`geyser` + pool), Kiln Brood (`summon` `ember-mite`) |
+| `rime-dock` | `frost-sovereign` | Frost Sovereign | Cryo Lance (`bolt`), Glacial Sweep (`cone`), Rime Prison (`prison`), Rime Brood (`summon` `frost-mite`) |
+| `putrid-conservatory` / `aether-vault` | `viridian-alchemist` | Viridian Alchemist | Vitriol Fan (`fan`), Caustic Eruption (`geyser`), Alembic Rush (`dash_slam`), Fermented Brood (`summon` `ember-mite`) |
+| `fulmination-foundry` | `voltaic-regent` | Voltaic Regent | Arc Lance (`bolt`), Voltaic Anchors (`chain_anchor` -> `voltaic-spire`), Fulmination Ring (`ring_wave`), Surge Impact (`dash_slam`) |
+| `glacial-tomb` | `frost-emperor` | Frost Emperor | Glacial Spear (`bolt`), Absolute Zero Pulse (`pulse` r=620), Aether Laser (`laser` + trail pools), Imperial Guard & Brine Retinue (`summon`) |
+| `prima-materia-core` | `arch-alchemist` | The Arch-Alchemist | Prima Eruption (`geyser`), Magnum Impact (`dash_slam`), Hermetic Pylons (`chain_anchor`), Azoth Corona (`ring_wave`), Solar Convergence Beam (`laser`), Crucible Host (`summon`) |
 
-Astral Watcher (`enemy-astral-sniper`) is the sniper on every stage.
+## Elite affixes (`loop.json`)
 
-## Obstacles (sim)
+Any non-boss spawn can mutate into an Elite (`1` affix per elite, selected from `loop.eliteAffixes`):
+- `noxious` - contact slow (`×0.5` for `1.1s`), `0.5s` corpse delay, pop (`r=40`, `8` dmg), `6.0s` acid pool.
+- `shielder` - regenerating Aether Shield (`30%` max HP, recharges after `5.0s` unharmed).
+- `burn` - fire DoT (`4.5 * coeff` DPS, `3.0s`, max 2 stacks) + fire trails (`r=22`, `2.2s` duration every `0.55s`).
+- `chain_lightning` - every `2.8s` telegraphs `0.85s` arc (`maxRange: 260`, `strikeRadius: 36`, up to `2` bounces within `150`, `12 * coeff` damage).
 
-`world.obstacles` pool. Each live item: `{ id, type, x, y, radius, hp, maxHp, state, timer, biomeVariant }`. Types `pillar` (r=28) | `hazard` (r=68) | `volatile` (r=14). Volatile `state`: `intact` | `primed` | `detonated`. Cap = 14+8+9 + `dynamicHazards` 8. Dedicated spatial hash (128px cells) for projectile vs pillar/volatile. Wiped and re-placed in `beginStage`.
+## Stages (`stages.json` & `loop.json`)
 
-Display names: Cinder Yard Obsidian Kiln / Slag Fissure / Brimstone Urn. Rime Dock Frozen Bollard / Brine Pool / Pressurized Rime Cask. Glacial Tomb Glacial Monolith / Permafrost Crevasse / Volatile Ice Chunk.
+| id | Display | Kicker | Fodder / Ranged / Elite / Boss |
+|---|---|---|---|
+| `cinder-yard` | Cinder Yard | First Chamber · Nigredo & Calcination | `ember-mite` / `ember-spitter` (0.22) / `ember-chaser` / `cinder-heart` |
+| `rime-dock` | Rime Dock | Second Chamber · Albedo & Fixation | `frost-mite` / `frost-spitter` (0.22) / `frost-warden` / `frost-sovereign` |
+| `fulmination-foundry` | Fulmination Foundry | Third Chamber · Citrinitas & Conduction | `ember-mite` / `aether-hexer` (0.25) / `slag-hound` / `voltaic-regent` |
+| `glacial-tomb` | Glacial Tomb | Fourth Chamber · Rubedo & The Great Seal | `frost-mite` / `frost-spitter` (0.28) / `frost-warden` / `frost-emperor` |
+| `putrid-conservatory` | Putrid Conservatory | Alternate Second Chamber · Putrefactio & Fermentation | `ember-mite` / `aether-hexer` (0.25) / `slag-hound` / `viridian-alchemist` |
+| `aether-vault` | Aether Vault | Hidden Chamber · Quintessence & Refraction | `frost-mite` / `aether-hexer` (0.30) / `slag-hound` / `viridian-alchemist` |
+| `prima-materia-core` | Prima Materia Core | True Crucible · Opus Magnum | `ember-mite` / `aether-hexer` (0.30) / `slag-hound` / `arch-alchemist` |
 
-Rime Dock volatile detonations also apply 2.0s ×0.7 slow (Cinder and Glacial do not).
+`enemy-astral-sniper` (Astral Watcher) spawns across all chambers.
 
-## Lore drops
+## Lore drops and Archives ledger (`src/data/archive_records.gd`)
 
-Kills may drop a treatise orb (`sim/gems.ts` lore pool, cap 8). Chance in `loop.loreDropChance`: fodder 0.025, elite 0.25, boss 0.6. One live drop per entity id. Pickup writes `records.entityLores` and unlocks that Bestiary entry's lore. Victory auto-collects remaining orbs.
+Kills may drop a treatise scroll (`loreDropChance`: fodder `0.025`, elite `0.25`, boss `0.60`; pool cap `8`, max 1 live per entity id). Collecting unlocks that Bestiary entry's lore; ending or cycling auto-collects remaining orbs.
 
-Archives chamber unlock is **visit**, not clear. A run that enters Rime Dock then dies in Glacial Tomb must unlock both. Web `commitWorldProgress` writes `stageVisits` for every `stages[0..stageIndex]` as the index rises. Godot `record_run_end` writes the same range once at recap (not only the death stage). `stageClears` follows `stagesCleared` (all three on victory). Existing ledgers that already list a later chamber backfill earlier ids (`cinder-yard` → `rime-dock` → `glacial-tomb`).
-
-## View
-
-`web/src/view/procedural-pixel-art.ts` generates cached canvases (16/24/28/32/40/48/64, plus 2560 floor) for anything without a PNG. Entity art is a spritesheet per catalog id (`web/public/sprites/entities/{id}.png`), not per biome. `ArenaScene.preload` loads `sprites/manifest.json` sheets as `entity-{id}` and plays `idle` / `walk` plus per-attack boss anims. Arena `flipX` for left. Fodder uses one GPU layer per entity id. Hall crops the idle frame (`web/src/ui/vessel-art.ts`). HUD icons: `sprites/items/{id}.png` (24px source, 32px chips), `sprites/skills/{id}.png`. See `knowledge/tech/sprites.md`.
-
-Arena GLSL (view only): elite affix, boss hazards + Cinder smoke, ambient biome, env hazards, circle charge, brimstone line, condemn tether, skill impact (Censer Lob / Crucible Cull / tether latch), dash afterimage, player hurt, damage FX. Crucible Cull also pulses screen shake. Ice-stage enemy bolts use `frost-spit` (Cinder uses `cinder-spit`). Hall/menu WebGL lives in `web/src/ui/` (`hall-backdrop.ts`, `cinder-circle.ts`).
-
-## UI (HTML overlay)
-
-Menus and HUD are `web/src/ui/`, not Phaser text. Overlay stack: HUD < prompts < pause/level-up/recap < hall/archives.
-
-| Module | Role |
-|---|---|
-| `theme.css` | Dark Hermetic tokens (brass, ember, mercury, parchment) |
-| `hud.css` / `hud.ts` | Objective banner, biome clock, flask HP, 4 skill slots (`sprites/skills/{id}.png`), 32px item grid (`sprites/items/{id}.png`, stack counts), difficulty slider |
-| `overlay.ts` | Main menu, The Hall, pause (inventory + Archives), level-up, recap + Copy Summary [C], stings, hold prompt, fullscreen, auto-pause on blur |
-| `archives.ts` | Standalone full-screen **The Archives** (`#archives`) with 5 tabs |
-| `records.ts` | Persistent player statistics (`localStorage` key `'survivors.records.v1'`), unlock checks, per-run telemetry commit, personal bests, recent 10 runs |
-| `entity-art.ts` | Crisp idle-frame canvas preview helper for Bestiary entities and arena props |
-| `settings.ts` | Web `<dialog>`: master/SFX/music, mute, screenshake, reduce-VFX, selected vessel, Fullscreen Chamber (browser toggle). Godot desk: Display Mode / Monitor / Resolution / VSync / FPS cap + the same audio and visual rows. |
-
-Display strings come from catalog `name` / `lore`. Settings drive the Web Audio bus (`knowledge/tech/audio.md`). Phaser stays `noAudio`.
-
-## Do
-
-Add a new enemy/item/survivor/stage as JSON. Point slots at existing skill ids. Gate content with `unlock` instead of hiding rows.
-
-## Don't
-
-Hardcode cooldown/damage in `ArenaScene`. Put a new effect in JSON before the sim case exists. Put a new `unlock.type` in JSON before `records.ts` + `catalog.ts` know it.
+Chamber unlocks in `ArchiveRecords` record **visited** stages (`stages[0..stage_index]` plus special stages entered) as well as clears (`stageClears`), persisted in `user://records.v1.json`.

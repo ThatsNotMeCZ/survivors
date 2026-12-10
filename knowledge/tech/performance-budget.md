@@ -7,29 +7,27 @@ tags: []
 
 # Performance budget
 
-Design the sim around these caps. Raising a cap is a conscious change to this file plus `loop.json` / `world.json` / `obstacles.json` plus a smoke/profile.
+Design the Godot sim and view around these caps (`Godot/hermetic-rifts/data/catalog/loop.json`, `world.json`, `obstacles.json`). Raising a cap requires updating the catalog JSON, this note, and running `loop_smoke.gd` plus `tests/qa_suite.gd`.
 
-Measured 2026-10-20: **20_000 SpriteGPULayer dots @ 1920×1080, 60 fps.** Renderer is not the bottleneck.
+## Live pools
 
-Live pools (2026-11):
-
-| Layer | Cap | How |
+| Layer | Cap | Source / Implementation |
 |---|---|---|
-| Fodder | 24 | `loop.maxFodder`, CPU + spatial hash |
-| Elites | 6 (1 before teleporter) | `loop.maxElites`; full sprites |
-| Boss | 1 | full sprite + `boss-hazards` pool 24 |
-| Enemies (total simulated) | 31 | `maxFodder + maxElites + 1` |
-| Projectiles | 128 | `world.maxProjectiles`, AABB, no physics |
-| XP gems | 999 | GPU layer; magnetized pickup |
-| Lore drops | 8 | CPU pool, one live per entity id |
-| Obstacles | 39 | 14 pillars + 8 hazards + 9 volatiles + 8 dynamic acid pools |
-| Arena floor (Godot) | 6000x6000 | Cached 1024x1024 `FloorStamp.build_chunks` tiles (outer chunks culled outside `arenaRadius` 3000; stays under 4096px GPU texture limits) |
-| VFX particles | ~8_000 | GPU only (arena spark layer 256; 20k measured headroom) |
-| Target | 60 fps | 1080p |
+| Fodder | `42` | `loop.maxFodder` (`director.maxFodderCap: 42`), CPU pool + spatial hash (`hashCell: 128`) |
+| Elites | `8` (`3` pre-activation, `1.2x` during Hold) | `loop.maxElites` / `director.preActivationEliteCap` / `teleporter.chargingEliteCapMul` |
+| Specialists | `6` (`maxSnipers: 3`) | `loop.maxSpecialists` / `director.maxSnipers` |
+| Boss | `1` | `BossState` + `boss_hazards` pool |
+| Projectiles | `160` | `world.maxProjectiles`, CPU pool + spatial hash |
+| XP / Essence gems | `999` | `loop.maxGems`, magnetized pickup |
+| Lore drops | `8` | `LorePool`, max one live per entity id |
+| Obstacles & arena objects | `48` props + `26` hazards + `30` volatiles + `12` vents + `2-3` obelisks + optional monolith + `8` dynamic pools | `obstacles.json` (`counts`, `alchemicalVent`, `siphonObelisk`, `sealedMonolith`, `dynamicHazards`) |
+| Arena floor | Circular `arenaRadius: 2500` (`4000×4000` world metadata) | Cached `1024×1024` `FloorStamp.build_chunks` tiles (outer chunks culled) |
+| SFX voices | `12` simultaneous `AudioStreamPlayer`s | `GameAudio.VOICE_CAP` + sliding 1s per-id rate limits |
+| Target frame rate | `60 fps` | `1080p` Compatibility renderer |
 
-Bottlenecks to assume (not the renderer):
+## Bottlenecks to avoid
 
-- N² collision
-- GC from allocating in `update`
-- One Phaser object per fodder enemy
-- Filters/blend-mode breaking batches
+- O(N²) enemy/projectile checks without the 128px `SpatialHash`.
+- Per-frame `Node` allocation or `add_child`/`queue_free` churn for fodder, projectiles, or gems inside `arena_view.gd` (use `MultiMeshInstance2D` / fixed pools).
+- Running `Input.*`, `randi()`, or `Node` queries inside `src/sim/`.
+- Uncached floor stamping over the `5000px` circular arena diameter (keep `FloorStamp.build_chunks` at `1024×1024`).

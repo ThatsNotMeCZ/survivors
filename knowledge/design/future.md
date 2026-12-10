@@ -7,41 +7,35 @@ tags: []
 
 # Future platforms
 
-The itch.io ship is solo Phaser in `web/`. Default implementation work is Godot in `Godot/hermetic-rifts/` ([clients.md](../tech/clients.md)). Co-op, Steam Workshop, touch, and extra languages wait for a later change that names that work. Code that ships now must not block the contracts below.
+Active development is exclusively Godot 4.7 in `Godot/hermetic-rifts/` ([0015-godot-only-close-web](../decisions/0015-godot-only-close-web.md)). Co-op, Steam Workshop, full gamepad polish, extra languages, and mobile wait for dedicated work that names them. Code that ships now must preserve the contracts below.
 
-Anti-idle ([anti-idle.md](anti-idle.md)) still wins: no auto-aim on primary for touch or a second player.
+Anti-idle ([anti-idle.md](anti-idle.md)) still binds every platform: no auto-aim on primary for gamepad, touch, or additional co-op players.
 
-Client split: [tech/clients.md](../tech/clients.md). Godot build rules: [tech/godot.md](../tech/godot.md).
+## Localization (live contract, extra languages pending)
 
-## Localization (Godot from day one)
+All Godot player-facing copy goes through `locale/*.csv` (`src/loc/loc.gd`) and `tr("KEY")` / `TranslationServer.translate`. Literal English in UI or sim is a bug.
 
-Godot player-facing copy goes through `locale/*.csv`. GDScript calls `tr("KEY")` (or `TranslationServer.translate`). Literal English in UI or sim is a bug.
-
-CSV header: `keys,en`. Add columns (`cs`, …) later. Key shapes:
+CSV header is currently `keys,en` (`Godot/hermetic-rifts/locale/en.csv`). Additional language columns (`cs`, ...) and a language selector in Alchemist's Desk plug in later using the established key shapes:
 
 | Domain | Key |
 |---|---|
-| Chrome (pause, HUD, menus) | `ui.pause.title`, `ui.hall.commence` |
+| Chrome (HUD, menus, Desk, Archives) | `ui.pause.title`, `ui.hall.commence` |
 | Items | `item.{id}.name`, `item.{id}.lore` |
 | Entities | `entity.{id}.title`, `entity.{id}.lore` |
 | Survivors | `survivor.{id}.name`, `survivor.{id}.title`, `survivor.{id}.lore` |
 | Skills | `skill.{id}.name`, `skill.{id}.lore` |
+| Stages & Crucible | `stage.{id}.name`, `crucible.{id}.name` |
 
-Generate the first `en` column from today's catalog JSON `name`/`lore`/`title` plus current HUD copy. Phaser keeps reading those JSON fields in English. Web does not get an i18n pass in this slice.
+## Input and Gamepad
 
-## Input
+Gameplay reads canonical **actions** via `src/input/device_map.gd` -> `InputFrame` ([0013-input-actions](../decisions/0013-input-actions.md)), never raw scancodes inside `src/sim/`.
 
-Gameplay reads **actions**, not scancodes. Canonical actions:
-
-`move`, `aim`, `fire_primary`, `fire_secondary`, `utility`, `special`, `pause`, `confirm`, `back`
-
-`move` and `aim` are vectors. Keyboard/mouse and a gamepad right stick both fill `aim`. Default keyboard/mouse binds stay the table in [combat.md](combat.md). Phaser may keep WASD + mouse. Godot maps devices → those actions from the first playable scene.
-
-Rebind UI and prompt-glyph swap wait. The action names do not.
+- **Live now:** Keyboard + mouse action mapping and full rebinding + persistence in Alchemist's Desk (`src/ui/desk.gd`, `user://settings.v1.json`).
+- **Pending gamepad polish:** Right-stick vector aim in `device_map.gd`, last-device prompt glyph switching, controller rumble feedback, and gamepad hover/focus parity across all `Control` screens.
 
 ## Online co-op (post-v1)
 
-Shape is locked: **2–4 players, one world, host authority**. Not local split-screen. Not lockstep.
+Locked shape ([0011-coop-host-authority](../decisions/0011-coop-host-authority.md)): **2-4 players, one world, host authority**. Not local split-screen. Not lockstep. Placeholder: `Godot/hermetic-rifts/src/net/host_stub.gd`.
 
 | Rule | Do now | Do not |
 |---|---|---|
@@ -50,27 +44,17 @@ Shape is locked: **2–4 players, one world, host authority**. Not local split-s
 | Net | Host runs sim; clients send input; host sends state | `MultiplayerSynchronizer` on entities |
 | Director | Threat vs all living players | Spawn-at-the-one-player |
 | Pickups | Magnet per player | One shared vacuum |
-| RNG | Sim-owned RNG | `randi()` in view |
-| Camera / HUD | Per local player, outside sim | Sim that knows a Camera2D |
+| RNG | Sim-owned `SimRng` | `randi()` in view |
+| Camera / HUD | Per local player, outside sim | Sim that knows a `Camera2D` |
 
-Level-up pause is **open**. RoR2 pauses everyone for a draft. Web today pauses the solo run. Leave the web overlay as-is. Godot should not hard-wire "the" paused player into sim state.
-
-v1 is solo. An `Array[InputFrame]` of length 1 is enough. The array is the contract.
+Level-up pause behavior in co-op remains open (shared pause vs individual draft). v1 ticks an `Array[InputFrame]` of length 1.
 
 ## Steam Workshop (post-v1)
 
-`IModSource`: local folder first, Steam later. Game scripts stay in the shipped binary.
+Contract ([0012-workshop-data-packs](../decisions/0012-workshop-data-packs.md)): `IModSource` (`Godot/hermetic-rifts/src/workshop/mod_source.gd`), local folder first, Steamworks later. Game scripts stay in the shipped binary.
 
-Allowed in a pack: JSON catalog patches, sprites, `locale` CSV, audio, plus `mod.json` with `schemaVersion`. Reject `.gd`, `.cs`, `.dll`, and `.so` from Workshop. Validate patches against the same schema as `web/src/data/`.
-
-Do not add a Steamworks dependency until a Steam build exists.
-
-## Controller
-
-Godot reads the action map from day one (see Input). Full rebind, rumble, and last-device glyphs wait. itch "Mobile friendly" stays off ([itch-io-release-plan.md](../itch-io-release-plan.md)).
+Allowed in a pack: JSON catalog patches, sprites, `locale` CSV, audio, plus `mod.json` with `schemaVersion`. Reject `.gd`, `.cs`, `.dll`, `.so`, and `.dylib` from Workshop packs (already enforced in `mod_source.gd`). Do not add a Steamworks dependency until a Steam build exists.
 
 ## Mobile (post-Steam)
 
-Not v1. Godot UI uses `Control` anchors and `DisplayServer.GetDisplaySafeArea()`. Touch is another InputMap device (virtual stick + aim). Verb A stays player-aimed. Do not fall back to auto-fire to "make phones work".
-
-Do not schedule a mobile store page from this file.
+Not v1 ([0014-mobile-after-steam](../decisions/0014-mobile-after-steam.md)). Godot UI uses `Control` anchors and safe-area margins (`DisplayServer.get_display_safe_area()`). Touch will plug in as an `InputMap` device (virtual move + aim stick). Verb A stays player-aimed on touch; never add auto-fire on primary.

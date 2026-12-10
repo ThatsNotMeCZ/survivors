@@ -7,59 +7,35 @@ tags: []
 
 # Audio
 
-Files live in `web/public/audio/`. Phaser stays `audio.noAudio: true` — the hall boots before Phaser, so playback is a Web Audio bus in `web/src/audio/`. Settings (master / SFX / music / mute) drive that bus live.
+Audio files live in `Godot/hermetic-rifts/assets/audio/` and are managed by `Godot/hermetic-rifts/src/audio/game_audio.gd` (`GameAudio`).
 
-## Layout
+## Layout (`Godot/hermetic-rifts/assets/audio/`)
 
 | Path | Role |
 |---|---|
-| `sfx/ui/` | Hall, pause, settings, tablets, recap stings |
-| `sfx/combat/` | Skills, hits, dashes, elite / boss |
-| `sfx/world/` | Gems, obstacles, death |
-| `music/menu/` | Hall playlist. Stops when a run starts. |
-| `music/maps/{stage-id}/` | Stage playlist. Ids match `loop.json` `stages[].id`. |
-| `music/boss/{boss-id}/` | Boss playlist. Ids match `entities.json` boss id (`cinder-heart`, etc.). Crossfades with stage bed. |
-| `music/overlay/` | Shared chill playlist. Pause (and nested pause screens) only. |
+| `sfx/ui/` | Hall, pause, desk, tablets, recap stings (`click`, `hover`, `reroll`, `lock`, `banish`, etc.) |
+| `sfx/combat/` | Skills, hits, dashes, elite / boss (`hit`, `crit-hit`, `aether-shot`, `censer-impact`, etc.) |
+| `sfx/world/` | Gems, essence, obstacles, death, portals (`gem`, `death`, `break`, `monolith-rift`, etc.) |
+| `music/menu/` | Hall / main menu playlist |
+| `music/maps/{stage-id}/` | Chamber playlists (`cinder-yard`, `rime-dock`, `glacial-tomb` present; additional chambers pending) |
+| `music/boss/{boss-id}/` | Boss playlists (`cinder-heart`, `frost-sovereign`, `frost-emperor` present; bosses without dedicated folders fall back to an existing boss folder hashed by `boss_id`) |
+| `music/overlay/` | Shared chill playlist played during Pause over the ducked stage bed |
 
-Live maps: `cinder-yard`, `rime-dock`, `glacial-tomb`. Live bosses: `cinder-heart`, `frost-sovereign`, `frost-emperor`. A new stage gets a new `music/maps/{id}/` folder with the same id. Boss tracks live in `music/boss/{boss-id}/`.
+## Buses and mix (`src/audio/game_audio.gd`)
 
-## Playlist
+`GameAudio` configures 3 buses: `Music`, `SFX`, and `UI`, driven by `GameSettings` (`master_volume`, `sfx_volume`, `music_volume`, `muted`).
 
-A folder is a playlist, not a single `bed.ogg`. Vite writes `web/public/audio/manifest.json` on `dev` / `build` by scanning those folders. SFX `volume` values already in the file survive a rescan.
-
-- 1 track → loop
-- 2+ → shuffle bag, no immediate repeat, ~1.2s crossfade on `ended`
-- Prefer `.ogg`. If `Track.ogg` exists, `Track.mp3` is ignored
-- Ignore `.zip`, `.gitkeep`, images
-
-Drop a track in the folder, restart `bun run dev`, it plays.
-
-## Mix
-
-Two music channels: **bed** and **overlay**. Overlay never replaces the bed.
-
-| Screen | Bed | Overlay |
+| State | Bed (`Music`) | Overlay (`Music`) |
 |---|---|---|
-| Hall (menu) | `music/menu/` | off |
-| Run / HUD | `music/maps/{stage}` | off |
-| Boss fight | `music/boss/{boss-id}` | off |
-| Pause | same map bed, ducked | `music/overlay/` |
-| Level select | selected map bed, ducked | `music/overlay/` |
-| Level-up / recap | map bed | off |
-| `?smoke=1` | silent | off |
+| Main Menu / Hall | `music/menu/` | off |
+| Active chamber | `music/maps/{stage_id}` | off |
+| Boss duel | `music/boss/{boss_id}` (or hashed fallback) | off |
+| Pause (`set_chill(true)`) | same map bed, ducked (`_music * 0.35`) | `music/overlay/` (`-9.0` dB) |
+| Level-up / Recap | map bed | off |
 
-Level-up tablets stay on the map bed with overlay off — short pick, not a chill screen. Overlay is shared across maps; map identity stays in the ducked bed.
+## SFX pool, spatial falloff, and rate limits
 
-Crossfade beds on stage wipe (`beginStage`) and when a boss spawns/dies (~1.2s crossfade). Fade overlay in/out with pause. Overlay rides the music bus (`musicVolume` + mute). No extra slider.
-
-Browser autoplay: bed starts after the first click or key. Do not `AudioContext.resume()` on boot — Chrome logs a violation unless `navigator.userActivation.isActive` (or the unlock `pointerdown` / `keydown` listeners).
-
-## SFX
-
-Kebab-case `.ogg` in `sfx/{ui,combat,world}/`. Filename stem is the id (`click.ogg` → `click`). Swap the file, keep the name.
-
-Each clip in `manifest.json` is `{ src, volume }`. `volume` is linear gain **0–2** (default **1**), multiplied with the SFX slider. Kenney packs land at different loudness — set `volume` per id, then refresh. Vite rescans folders on `dev` / `build` and **keeps** existing `volume` values; new files start at 1.
-
-Kenney CC0 packs in `sources/kenney_*` are the current placeholders. Hits/deaths/muzzle/gems are rate-limited (sliding 1s window: hit 8, death 6, gem 10, muzzle 12).
-
-Sim emits FX only (`FX_HIT`, `FX_HURT`, `FX_GEM`, …). `ArenaScene.consumeFx` / Godot `arena_view._consume_fx` plays the sting. `web/src/sim/` and `Godot/.../src/sim/` do not import audio. Godot SFX uses a pool of 12 `AudioStreamPlayer` voices (web `VOICE_CAP`); death tint `0xFF8844` plays `break` instead of `death`.
+- **Voice cap:** `VOICE_CAP = 12` pooled `AudioStreamPlayer` nodes on the `SFX` bus, with subtle pitch randomization (`0.94..1.06`).
+- **Spatial falloff:** `SFX_FULL_RANGE = 160.0` px (`gain = 1.0`) tapering quadratically to `0.0` at `SFX_MAX_RANGE = 520.0` px. Key player/ritual cues (boss emerge, hurt, dashes, parry/bulwark/bell, solar beam, overheat/critical vent, ritual tiers, monolith rift, relic unlock) always play at `1.0`.
+- **Rate limits (`WINDOW_MS = 1000`):** `hit: 8`, `crit-hit: 8`, `death: 6`, `gem: 10`, `muzzle: 12`, `aether-shot: 12`, `enemy-spit: 8`.
+- **Sim boundary:** `src/sim/` emits `FxIds` events only (`world.fx.emit(...)`) and never touches audio; `arena_view.gd` translates FX events into `GameAudio.play_fx(...)` calls. Death tint `0xFF8844` plays `break` instead of `death`; crit hit tint `0xFF4422` plays `crit-hit`; volatile tint `1` plays `alchemy-frost`.

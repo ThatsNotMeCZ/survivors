@@ -1,11 +1,16 @@
-# survivors
+# Hermetic Rifts
 
-2D survivor-like (VS pacing × RoR2 director). Live client is Phaser 4 in [`web/`](web/). Design notes: [`knowledge/README.md`](knowledge/README.md). Agent entry: [`AGENTS.md`](AGENTS.md).
+2D dark-alchemy survivor-like (Vampire Survivors pacing x Risk of Rain 2 director) built in **Godot 4.7** with typed GDScript (`Godot/hermetic-rifts/`).
+
+- Design and tech canon: [`knowledge/README.md`](knowledge/README.md)
+- Agent rules and workflow: [`AGENTS.md`](AGENTS.md) and [`Godot/AGENTS.md`](Godot/AGENTS.md)
+
+## Headless verification
 
 ```bash
-cd web
-bun install
-bun run dev
+godot --headless --path Godot/hermetic-rifts -s res://tests/qa_suite.gd
+godot --headless --path Godot/hermetic-rifts -s res://src/smoke/loop_smoke.gd
+godot --headless --path Godot/hermetic-rifts --quit-after 60
 ```
 
-Open `http://127.0.0.1:8080` — hall menu, then WASD, mouse aim, hold LMB, Shift Phase Step. Skip hall: `/?dev=1`. GPU smoke: `/?smoke=1`. Content: `web/src/data/*.json`. Art: drop PNGs into `web/public/sprites/` ([`knowledge/tech/sprites.md`](knowledge/tech/sprites.md)).
+*(Note: `web/` contains the closed/archived legacy Phaser HTML5 prototype; all active development happens exclusively in `Godot/hermetic-rifts/`.)*

@@ -1,11 +1,14 @@
 ---
 type: release
-status: active
+status: archived
 updated: 2026-12-10
 tags: []
 ---
 
-# Plán publikace a propagace demo verze na itch.io — *Hermetic Rifts*
+> [!NOTE]
+> **Archived (2026-12-10):** Phaser HTML5 web demo (`web/`) je trvale uzavřené ([0015-godot-only-close-web](decisions/0015-godot-only-close-web.md)). Veškerý aktivní vývoj pokračuje výhradně v Godot klientu (`Godot/hermetic-rifts/`). Tento dokument zůstává jen pro historickou referenci.
+
+# Plán publikace a propagace demo verze na itch.io - *Hermetic Rifts*
 
 Tento dokument slouží jako kompletní checklist, stylistický manuál (napojený přímo na paletu z `web/src/ui/theme.css`), copywritingový balíček a marketingový playbook pro vydání hratelného HTML5 dema **Hermetic Rifts** na itch.io.
 

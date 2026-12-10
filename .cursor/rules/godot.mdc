@@ -10,7 +10,7 @@ alwaysApply: false
 - Edit `.tscn`, `.tres`, and `.gd` directly via file tools or one-shot `EditorScript` / `godot --headless --script` (copy `uid://` / `ExtResource` from siblings; never invent UIDs). Reserve `godot-mcp-pro` for live state, errors, and screenshots (see `godot-mcp.mdc`).
 - Player-facing copy is `tr("KEY")` plus `locale/*.csv`. No literal UI strings.
 - `src/sim/` does not use nodes or `Input.*`. It ticks `Array[InputFrame]`.
-- Catalog numbers come from `Godot/hermetic-rifts/data/catalog/*.json` (same schema as `web/src/data/*.json`). Do not invent a second schema. A default task does not also patch Phaser.
-- No Godot HTML5 export preset. itch stays the Phaser client.
+- Catalog numbers come from `Godot/hermetic-rifts/data/catalog/*.json`.
+- No Godot HTML5 export preset. Do not edit `web/`.
 - Workshop loads data only. Reject scripts and native code from packs.
 - Do not add a `Game.Player` singleton. Players are `PlayerId` 0..3 even while v1 is solo.

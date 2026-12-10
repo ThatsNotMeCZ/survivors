@@ -1,9 +1,12 @@
 ---
 type: release
-status: active
+status: archived
 updated: 2026-12-10
 tags: []
 ---
+
+> [!NOTE]
+> **Archived (2026-12-10):** The Phaser HTML5 web client (`web/`) is permanently closed ([0015-godot-only-close-web](decisions/0015-godot-only-close-web.md)). All active development continues exclusively in `Godot/hermetic-rifts/`. Kept for historical reference only.
 
 # GX.games and Kongregate promo packs
 

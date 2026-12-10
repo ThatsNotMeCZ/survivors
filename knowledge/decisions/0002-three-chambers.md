@@ -2,11 +2,11 @@
 type: decision
 id: "0002"
 date: 2026-11-11
-status: accepted
+status: superseded
 updated: 2026-12-10
 tags: [loop]
 supersedes:
-superseded_by:
+superseded_by: "0016"
 ---
 
 # Three chambers in the slice

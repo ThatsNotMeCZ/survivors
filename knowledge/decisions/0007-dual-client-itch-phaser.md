@@ -2,11 +2,11 @@
 type: decision
 id: "0007"
 date: 2026-11-12
-status: accepted
+status: superseded
 updated: 2026-12-10
 tags: [clients]
 supersedes:
-superseded_by:
+superseded_by: "0015"
 ---
 
 # Dual client, itch stays Phaser

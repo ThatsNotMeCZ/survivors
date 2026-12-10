@@ -7,55 +7,97 @@ tags: []
 
 # Combat (locked)
 
-Verb: **A — player aims primary.**
+Verb: **A - player aims primary.** ([0001-aimed-primary](../decisions/0001-aimed-primary.md))
 
-Gameplay reads **actions** (`move`, `aim`, `fire_primary`, `fire_secondary`, `utility`, `special`, `pause`). `aim` is a vector (mouse cursor or right stick). Default keyboard/mouse binds for the web client:
+Gameplay reads canonical **actions** (`move_left`, `move_right`, `move_up`, `move_down`, `fire_primary`, `fire_secondary`, `utility`, `special`, `interact`, `pause`, `confirm`, `back`) mapped in `Godot/hermetic-rifts/src/input/device_map.gd` and rebindable in **Alchemist's Desk -> Controls**. `aim` is a world-space vector derived from the mouse cursor (right-stick gamepad aim planned in [future.md](future.md)).
 
-| Bind | Action |
-|---|---|
-| WASD | `move` |
-| Mouse | `aim` (character faces aim) |
-| Hold LMB | `fire_primary` along aim |
-| RMB | `fire_secondary` (aimed press) |
-| Shift / Space | `utility` dash with i-frames |
-| Q | `special` (aimed press) |
-| Esc / P | `pause` (web: HTML overlay; sim frozen). Use **P** in itch fullscreen so Esc does not drop fullscreen first |
+Default keyboard/mouse bindings:
 
-Primary never auto-aims and never fires without a held/pressed input. Screen-clear and orbital weapons are banned on primary. Godot maps devices onto the same actions ([future.md](future.md)).
-
-Dash is a press skill: i-frames skip **contact damage and enemy projectiles**. Direction = move vector, or aim if standing. During dash the player is **not** body-separated, so the dash still cuts through a pack.
-
-Homunculus: Ignis Bolt / Piercing Aether / Phase Step / Crucible Cull. The Penitent: Censer Lob / Brimstone Line / Ash Step / Condemnation Tether. The Penitent starts sealed; unseal by slaying the Frost Sovereign in Rime Dock. Numbers: `web/src/data/skills.json`.
-
-## Bodies
-
-CPU AABB + spatial hash. Enemies separate from each other. Bosses shove fodder aside. Melee (`ai.type: chase`) holds at attack range (sum of body radii + 6) and attacks there instead of walking into the player. A melee overlap moves only the melee body, so the player is not displaced. Ranged and snipers keep their catalog standoff (`range` / `keep`). Boss and ranged overlaps still push apart (player share 0.35). Melee contact DPS applies while the player is inside a slightly larger contact range (radii + 10) so pack shove still hits from every side; other contact DPS still applies on remaining overlap. No Arcade/Matter on swarms.
-
-Obstacles use **circle vs circle** push-out in sim (not Arcade). Numbers: `web/src/data/obstacles.json`. **Bosses collide with pillars** (they are pushed out — no phase-through). Pillar r=28, volatile r=14, hazard r=68.
-
-| Type | Display (Cinder / Rime / Glacial) | Collision |
+| Bind | Action | Behavior |
 |---|---|---|
-| `pillar` | Obsidian Kiln / Frozen Bollard / Glacial Monolith | Solid vs player, fodder, elites, **and bosses**. Blocks player Bolt and enemy Spitter bolts; hit spark on impact. Astral Watcher lasers die on stone. |
-| `hazard` | Slag Fissure / Brine Pool / Permafrost Crevasse | No projectile collision (bolts fly over). Player walking: ×0.65 speed and `4 * difficultyCoefficient` DPS. Player **dashing** (`dashRemain > 0` or `iframeRemain > 0`): clean pass, no slow, no damage. Phase Step 210 vs diameter 136. Fodder/elites: ×0.85 speed while overlapping. Noxious death also spawns a 6s acid pool of this type. |
-| `volatile` | Brimstone Urn / Pressurized Rime Cask / Volatile Ice Chunk | Slight movement block (r=14) and projectile block. HP `25 * coefficient`, damaged **only** by player skills (Bolt/Pierce direct hits, Censer Lob impact AoE, Crucible Cull, Brimstone Line, Condemnation Tether; enemies cannot damage volatiles). At 0 HP → `primed` 0.4s telegraph, then `45 * coefficient` AoE r=110 to all enemies and 18 flat to the player if inside without i-frames. **Rime Dock only** also applies 2.0s ×0.7 move slow. Removed after detonation. |
+| WASD | `move_*` | 8-way movement |
+| Mouse | `aim` | World cursor target |
+| Hold LMB | `fire_primary` | Aimed primary rite (builds Overheat) |
+| RMB | `fire_secondary` | Aimed secondary rite (press) |
+| Shift / Space | `utility` | Dash or defensive utility (press) |
+| Q | `special` | High-impact special rite (press) |
+| E | `interact` | Activate Transmutation Circle, Siphon Obelisks, or enter Rifts |
+| F | `seal` | Seal the Working after Frost Emperor (or use Pause / Silver portal) |
+| Esc / P | `pause` | Freeze sim, open Pause overlay |
 
-Volatiles are a skill-shot, not an AFK farm. Pillars break edge-kiting; they are not hide spots (fodder path around, spitters still shoot lines of sight that die on stone).
+Primary never auto-aims and never fires without held/pressed input. Screen-clear and orbital passive weapons are banned on primary.
 
-## Ranged
+Dash utilities grant i-frames that skip **contact damage, enemy projectiles, and floor hazards**, and disable body separation during the dash so the player can cut through packs. Defensive B-slot utilities (`parry`, `censure-bell`, `iron-bulwark`, `celestial-swap`) offer counter/mitigation alternatives per vessel.
 
-Fodder spitters keep distance, telegraph a line (view aims at player position at windup start), then fire a team-tagged bolt. Player bolts hit enemies; enemy bolts hit the player.
+## Vessels and A/B skill loadouts
 
-**Astral Watcher** (`enemy-astral-sniper`): off-ring sniper. 1.5s red/blue laser locked at windup start, then hitscan. Pillars block the line. I-frames or stepping off the line negate it. Low HP, high director credit.
+All 4 vessels carry 4 slots with selectable A/B skills in The Hall (`Godot/hermetic-rifts/data/catalog/survivors.json`, `skills.json`):
 
-## Elites
+| Vessel | Unlock | Primary (A / B) | Secondary (A / B) | Utility (A / B) | Special (A / B) |
+|---|---|---|---|---|---|
+| **Homunculus** (`runner`) | Default | Ignis Bolt / Twin Ember | Piercing Aether / Prism Lance | Phase Step / Quicksilver Parry | Crucible Cull / Mercurial Tempest |
+| **The Penitent** (`penitent`) | Slay Frost Sovereign in Rime Dock | Censer Lob / Incense Flail | Brimstone Line / Salt Sigil | Ash Step / Censure Bell | Condemnation Tether / Penitent Pyre |
+| **The Flagellant** (`flagellant`) | Slay Cinder Heart 10 times | Crucible Cleave / Cinder Flail | Slag Harpoon / Molten Brand | Furnace Rush / Iron Bulwark | Calcinatio Slam / Kiln Overdrive |
+| **The Astromancer** (`astromancer`) | Slay 3 Seal Guardians in one working below 10% HP | Argent Lance / Starlight Dart | Prism Refraction / Lunar Orb | Aether Blink / Celestial Swap | Solar Convergence / Astral Collapse |
 
-Any non-boss spawn can mutate. The elite then rolls **50/50**:
+Implemented skill effect types (`src/sim/sim_skills.gd`, 16 types): `projectile`, `dash`, `self-slow`, `delayed-strike`, `slow-line`, `tether`, `melee-arc`, `harpoon`, `calcinatio-slam`, `prism`, `solar-beam`, `parry`, `censure-bell`, `iron-bulwark`, `celestial-swap`, `nova-burst`.
 
-- **Shielder** — regenerating Aether Shield (30% max HP, recharges after 5s unharmed). Azure silhouette outline.
-- **Noxious** — contact slow. On death, 0.5s corpse telegraph, then a pop and a **6s acid pool** (`hazard`). Kill them outside the Transmutation Circle or the Hold loses floor for the pool duration.
+## Overheat and Critical Vent
 
-## Boss duel
+Controlled by `loop.json` `overheat` (`enabled: true`):
+- Primary shots add `0.065` heat (`heatPerPrimaryShot`). Heat begins decaying after `0.65s` without primary fire at `0.42/s` (modifiable via Bellows Valve Crucible upgrade and Ashen Bellows / Unstable Retort items).
+- **Critical Vent:** Firing a Secondary or Special skill while heat is in the sweet spot (`0.80` to `0.99`) consumes heat for a **1.35x** AoE width and range boost plus **0.25s** cooldown refund (and triggers `on-critical-vent` items such as Unstable Retort).
+- **Backfire:** Hitting `1.0` heat locks primary fire for `1.2s` and releases a `r=95` knockback pulse (`450` impulse) that shoves and briefly stuns nearby non-boss enemies.
 
-Director credit spawns halt the moment the Seal Guardian appears. Unique `ai.type: "boss"` kits; only Frost Sovereign summons a light brood (punish for eating Rime Prison). Cinder Heart controls floor with lava meteors. Frost Emperor chains geometry (pulse, then laser trails) with a recovery gap so those signatures do not stack. See `knowledge/tech/catalog.md`. Enrage at 50% HP. Custom GLSL hazards in `web/src/view/shaders/boss-shaders.ts`.
+## Elemental Alchemy Reactions
 
-Run (`ArenaScene`): director-spawned fodder + spitters + snipers + Shielder/Noxious elites, teleporter hold, stage boss, arena obstacles. Primary never auto-aims.
+Aimed Secondary and Special skills tagged with an element react with non-frozen `hazard` pools (`src/sim/sim_alchemy.gd`, `obstacles.json` `alchemyReactions`, `4.0s` cooldown per pool):
+- **Vitriol Flash** (`fire` / `solar` / `heat` element): detonates the pool for `18 * coefficient` AoE damage + burn DoT (`6 * coefficient` DPS for `3s`) and spawns a `r=75` smoke cloud (`2.0s`) that slows enemy projectiles by `×0.5`. Temporary dynamic pools are consumed on detonation.
+- **Shatter Frost** (`cold` / `aether` / `rime` / `void` element): freezes the pool for `reactionCooldown`, deals `12 * coefficient` AoE damage (`r=75`), and stuns/freezes fodder for `1.2s` (elites/bosses `0.6s`).
+
+## Bodies and arena obstacles
+
+Circular arena (`world.json`: `arenaShape: "circle"`, `arenaRadius: 2500`, `arenaRimThickness: 24`). CPU circle/AABB + 128px spatial hash collision. Enemies separate from each other; bosses shove fodder aside; melee chasers hold just outside contact overlap (`radii + 6`) so pack shove does not drag the player.
+
+Obstacles (`Godot/hermetic-rifts/data/catalog/obstacles.json`) use circle-vs-circle push-out in sim. **Bosses collide with pillars** ([0005-bosses-collide-with-pillars](../decisions/0005-bosses-collide-with-pillars.md)).
+
+| Type | Count / Stage | Collision and gameplay rule |
+|---|---|---|
+| `pillar` (15 typed props across 7 biomes) | 48 | `r=28`. Solid vs player, fodder, elites, and bosses. Blocks player/enemy projectiles and Astral Watcher lasers. Stuns charging Slag Hounds (`0.8s`). |
+| `hazard` | 26 (+ up to 8 dynamic) | `r=68`. Bolts fly over. Walking player: `×0.65` speed and `4 * coefficient` DPS. Dashing/i-frames pass cleanly. Fodder/elites: `×0.85` speed. Reacts with elemental skills. |
+| `volatile` | 30 | `r=14`. Slight movement block and projectile block. HP `25 * coefficient`, damaged **only** by player skills. At 0 HP: `0.4s` prime telegraph, then `r=110` explosion (`45 * coefficient` to enemies, `18` flat to un-i-framed player; Rime Dock also applies `2.0s` `×0.7` slow). |
+| `alchemicalVent` | 12 | `r=55`. `9.0s` cycle (`1.2s` fissure telegraph -> `1.0s` eruption). Deals `10 * coefficient` to enemies / `12` flat + `260` knockback + `1.5s ×0.75` slow to un-i-framed player. |
+| `siphonObelisk` | 2-3 | `r=20`, interact `r=64`, `2.0s` channel (`E`). Variants: `obelisk-essence` (spawns 2-5 elites -> Essence reward), `obelisk-reliquary` (20s trial with `-25%` armor -> 3-choice item draft), `obelisk-blood` (spawns 2-4 elites -> 35% heal + reward). |
+| `sealedMonolith` | 0 or 1 (`35%` chance/stage) | `r=28` central pillar + `2` destructible seal anchors (`r=14`, `30 HP`). Breaking both anchors spawns periodic rift fodder waves (`9.0s` delay) and the **Rift-Bound Warden** mini-boss; slaying it drops **Homunculus Sting**. |
+
+## Enemy AI archetypes and Elites
+
+9 AI types (`entities.json`, `src/sim/sim_enemies_step.gd`):
+- `chase` (Ember Mite, Frost Mite): seeks player (or live Ash Step decoy).
+- `ranged` (Ember Spitter, Frost Spitter): maintains standoff `keep..range`, telegraphs, fires team-tagged bolts.
+- `sniper` (Astral Watcher): holds at `keep=480`, locks a `1.5s` laser telegraph at windup start, fires hitscan blocked by pillars.
+- `cleaver` (Ember Warden, Frost Warden): winds up `0.65s` cone fissures (`120°`, `r=88`) and slams for `18` damage.
+- `charger` (Slag Hound): locks between `140..260` px, `0.55s` windup, dashes at `540` px/s; hitting a pillar stuns it for `0.8s`.
+- `hexer` (Aether Hexer): keeps `240..340` px standoff and scribes delayed gravity rings (`1.1s` delay, `r=44`, `14` damage, `1.2s ×0.6` slow).
+- `spire` (Voltaic Spire): stationary construct summoned by Voltaic Regent / Arch-Alchemist (`chain_anchor`) that projects burning galvanic tethers (`18-20` DPS).
+- `rift_warden` (Rift-Bound Warden): Sealed Monolith mini-boss combining `120°` cleaves (`r=90`) and radial `rift_nova` bursts (`r=110` + 6 bolts).
+- `boss` (6 Seal Guardians): dedicated duels.
+
+Any non-boss spawn can mutate into an Elite (`1` roll, no stacking affixes) with one of 4 affixes (`loop.json` `eliteAffixes`; [0017-four-elite-affixes](../decisions/0017-four-elite-affixes.md)):
+- **Noxious:** Contact slow (`×0.5` for `1.1s`), `0.5s` corpse telegraph, `r=40` pop (`8` dmg), `6.0s` acid pool.
+- **Shielder:** Regenerating Aether Shield (`30%` max HP, recharges after `5.0s` unharmed).
+- **Burn:** Applies stacking burn DoT (`4.5 * coefficient` DPS for `3.0s`, max 2 stacks) and leaves fire trails (`r=22`, `2.2s` duration every `0.55s`).
+- **Chain Lightning:** Every `2.8s` telegraphs a `0.85s` strike (`maxRange: 260`, `strikeRadius: 36`, `12 * coefficient` damage) that can bounce up to `2` times within `150` px. Dodgeable by moving out of the strike circle or using i-frames.
+
+## Boss duels
+
+Director credit spawns halt the moment a Seal Guardian emerges (`BossState.EMERGE_DURATION = 0.85s`). Only boss-owned summons (`summon`, `chain_anchor`) spawn during the duel. Every boss enrages at `50%` HP (`cooldownMul` `0.70-0.75`).
+
+| Chamber | Seal Guardian | Signature kit |
+|---|---|---|
+| Cinder Yard | **Cinder Heart** | Slag Spray (`fan`), Slag Geyser (`geyser` + pools), Kiln Brood (`ember-mite` ×3) |
+| Rime Dock | **Frost Sovereign** | Cryo Lance (`bolt`), Glacial Sweep (`cone`), Rime Prison (`prison` root), Rime Brood (`frost-mite` ×3) |
+| Putrid Conservatory / Aether Vault | **Viridian Alchemist** | Vitriol Fan (`fan`), Caustic Eruption (`geyser`), Alembic Rush (`dash_slam`), Fermented Brood (`ember-mite` ×3) |
+| Fulmination Foundry | **Voltaic Regent** | Arc Lance (`bolt`), Voltaic Anchors (`chain_anchor` -> `voltaic-spire`), Fulmination Ring (`ring_wave` 12 bolts), Surge Impact (`dash_slam`) |
+| Glacial Tomb | **Frost Emperor** | Glacial Spear (`bolt`), Absolute Zero Pulse (`pulse` r=620, sheltered behind pillars), Aether Laser (`laser` + trail pools), Imperial Guard & Brine Retinue (`frost-mite` / `frost-spitter`) |
+| Prima Materia Core | **The Arch-Alchemist** | Prima Eruption (`geyser`), Magnum Impact (`dash_slam`), Hermetic Pylons (`chain_anchor`), Azoth Corona (`ring_wave` 14 bolts), Solar Convergence Beam (`laser`), Crucible Host (`ember-mite`) |

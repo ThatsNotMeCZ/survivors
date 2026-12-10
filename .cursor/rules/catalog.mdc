@@ -1,13 +1,13 @@
 ---
 description: Content goes in JSON catalog, not in sim classes
-globs: Godot/hermetic-rifts/data/catalog/**/*.json,web/src/data/**/*.{json,ts}
+globs: Godot/hermetic-rifts/data/catalog/**/*.json
 alwaysApply: false
 ---
 
 # Catalog
 
-- Default: `Godot/hermetic-rifts/data/catalog/*.json`. Web `web/src/data/*.json` + `schema.ts` only when the prompt names web / both.
-- New enemy/item/survivor = JSON entry. Do not add stats in sim classes.
-- New skill effect = Godot sim case + JSON + `knowledge/tech/catalog.md`. Web `SkillEffect` / `applyEffect` only on a web-named task.
-- Unknown effect types must throw at load, never silently no-op.
-- Items use `add` / `pct` / `on-kill` / `on-crit` hooks. No screen-clear or AFK-win hooks.
+- Canonical catalogs live in `Godot/hermetic-rifts/data/catalog/*.json`.
+- New enemy/item/survivor/stage = JSON entry. Do not hardcode stats in `src/sim/` classes.
+- New skill effect = Godot sim case (`src/sim/sim_skills.gd`) + JSON + `knowledge/tech/catalog.md`.
+- Unknown effect types must fail loudly at load, never silently no-op.
+- Items use `add` / `pct` / `on-kill` / `on-crit` / `on-hit` / `on-utility` / `on-critical-vent` hooks. No screen-clear or AFK-win hooks.

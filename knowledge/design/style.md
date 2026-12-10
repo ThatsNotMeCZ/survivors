@@ -7,36 +7,42 @@ tags: []
 
 # Style
 
-Chunky **32px** pixel art, vessel taller than fodder (mite 24 / spitter 28). Square fallback sheets display at 40px; authored sheets keep native frame size (Homunculus 32×48). Siphon obelisks are **64×96** landmarks, taller than the vessel. Silhouette over detail. Arena camera `viewZoom` in `world.json` (2.2 on Godot) so that scale reads on 1080p.
+Chunky **32px** pixel art, vessels taller than basic fodder (mite 24 / spitter 28). Square fallback sheets display at 40px; authored sheets keep native frame size (Homunculus 32×48). Siphon obelisks are **64×96** landmarks, taller than the vessel. Silhouette over detail. Arena camera `viewZoom` is `2.2` (`Godot/hermetic-rifts/data/catalog/world.json`) so that scale reads cleanly at 1080p.
 
-HUD, pause, level-up, and menus are HTML in `web/src/ui/` using Dark Hermetic tokens (`theme.css`): brass, ember, mercury, parchment. Not Phaser text. Godot chrome uses the same tokens: **BillJilly** for display titles (≥18px, grayscale AA) and dark-chrome copy (`body_font`, grayscale AA, no drop shadow); **Source Sans 3 600** for parchment / dark-ink copy (`apply_ink_label` on Alchemist's Desk and Hall dossier; import hinting/subpixel, no runtime override). Floor **13px**. World renders in a 1920×1080 SubViewport (`WorldHost` nearest-fill). Overlay UI is a CanvasLayer sibling on the root window. Stretch is `canvas_items` / `expand` / `fractional` so font oversampling re-rasterizes glyphs at window size. Pixel snap is on the world SubViewport only. Display BillJilly keeps subpixel off. Archives **Bestiary / Reliquary** tiles are a fixed **112×148** inventory grid (64px art, 8px gap); window resize changes column count, not tile size. No yellow focus ring on buttons. Hover is mouse-only; gamepad will reuse hover when a pad is connected and in use.
-- **Main menu circle**: Authored sprite (`web/src/ui/cinder-circle.ts`) rendered via WebGL with a slow in-place occult breathing/blink (~6.5s wave, no external glow spill into surroundings).
-- **The Hall (Lobby) background**: Fullscreen WebGL fragment shader (`web/src/ui/hall-backdrop.ts`) with dark cosmic violet depth, domain-warped aetheric smoke, light cone, perspective-squashed transmutation seal with rotating sigils under vessel feet, and rising embers (dimmed/cold when vessel is sealed).
+## Godot UI and typography
 
-Authored PNGs live in `web/public/sprites/` (`knowledge/tech/sprites.md`). Entity bodies are spritesheets keyed by catalog id — **not** by biome. Cinder, Rime, and Glacial share Homunculus / a mite until you add a new entity with its own sheet. Procedural canvases in `web/src/view/procedural-pixel-art.ts` fill any id that has no PNG. Do not draw high-res vectors in the entity update loop.
+All menus, HUD, pause, level-up, Archives, Desk, and recap screens are Godot `Control` scenes under `Godot/hermetic-rifts/scenes/ui/` using Dark Hermetic tokens (`UiAtlas` constants: tarnished brass, ember, mercury, parchment, ink).
 
-Arena floor is a cached stamp of 4x 64px tiles per biome (hash `tileX * 73856093 ^ tileY * 19349663`), with ~12.5% rune accents (web: 2560x2560; Godot circular arena: 6000x6000 diameter via cached 1024x1024 `FloorStamp.build_chunks` tiles). Env atlas in `web/public/sprites/env/`. **Floor tiles are darkened per biome** (`prepareFloorTileStamp` on web, `FloorStamp._darken_floor_color` on Godot) so characters, pickups, and HUD read against the stone: Cinder damps lava veins and lifts dark grout; Rime/Glacial scale ice and slate down (~0.38-0.58). Borders/walls are not passed through that pass. On Godot, combat and arena FX shaders share `assets/shaders/fx_pixel.gdshaderinc` (`FX_CELL_PX = 2.0` world pixels per cell via `u_quad_px`, binary 4x4 Bayer dither cuts, 5-stop Resurrect 64 ramps passed through `lut_sample`, and dither-erosion fadeouts). Alchemical Vents use `vent_erupt.gdshader` for glowing magma fissures on telegraph and an upward pixel-snapped eruption column on erupt (zero camera shake). Boss geysers and hazards use `hazard_pool.gdshader` for bubbling molten-well telegraphs, puddles, frost prisons, cones, and pillar-shadowed pulses, paired with `boss_geyser.gdshader` (`FxIds.GEYSER_BURST`) for concentric splash ripples and an upward liquid fountain plume on detonation. Cleaver enemies (`ember-chaser`, `frost-warden`) hold windup frame 4 while charging and slam the ground on frame 5; `cleave_slash.gdshader` renders a scorched impact crater, concentric shockwave arcs, and parabolic debris from the fist impact point (+0.28 `slashRadius` forward) followed by a 0.45s cooling crater afterglow. Elite death puddles and surface zones use `miasma_pool.gdshader` (kind 0 acid, 1 lava burn trail, 2 ice, 3 smoke cloud), shockwaves and hex sigils use `boss_shockwave.gdshader`, and player/boss strikes use `skill_impact.gdshader`, `brimstone_line.gdshader`, and `boss_laser.gdshader`. `circle_cracks.gdshader` evaluates fissures in sector-local pixel coordinates (preventing any seam on `-X`) and renders 7 arena-wide guiding fissures with an inward pulse toward the Transmutation Circle and open portal from the start of each stage. Boss arrival uses `boss_emerge.gdshader`. Transmutation Circle uses the authored `{theme}-circle` plus a charge shader (`circle-charge-shader.ts`). Ambient ash/snow/mist cap 45; vignette is CSS; additive glow only on player / circle / primed urns.
+- **Fonts:** **BillJilly** for display titles (`>= 18px`, grayscale AA) and dark-chrome UI labels (`body_font`, grayscale AA, no drop shadow); **Source Sans 3 600** for parchment / dark-ink reading copy (`apply_ink_label` on Alchemist's Desk, Hall dossier, and Archives). Minimum size `13px`.
+- **Viewport & stretch:** World renders in a 1920×1080 `SubViewport` (`WorldHost` nearest-fill with pixel snap). Overlay UI sits in a `CanvasLayer` sibling on the root window (`canvas_items` / `expand` / `fractional` stretch so font oversampling re-rasterizes glyphs crisply at window size).
+- **Atlas chrome:** Static textures, 9-slice frames (`btn-plaque`, `btn-cta`, `desk-tab`, `parchment-panel`, `hud-*`, `card-*`), and 24×24 `icon-*` sprites come from `assets/sprites/ui/atlas.png` + `atlas.json`, baked into `assets/ui/*.tres` by `src/tools/bake_ui_atlas.gd`. Avoid unsupported Unicode glyphs in labels; mount `UiAtlas.make_icon`. Every `btn-cta` plaque (`main_menu`, `hall`, `recap`) is at least 84px tall (`92px` for two-line Commence, `84px` for Run Again).
+- **Archives grid:** Bestiary and Reliquary use fixed **112×148** tiles (64px art, 8px gap); resizing changes column count, not tile size.
+- **Cursor:** Authored OS cursor (`cursor_pointer` in menus, `cursor_aim` / `cursor_aim_active` during active play). No world-space reticle or orbiting weapon sprite around the player.
+- **Backdrop shaders:** Main menu uses `cinder_circle.gdshader` (~6.5s breathing wave on the Transmutation Circle). The Hall uses `hall_backdrop.gdshader` (dark cosmic violet depth, domain-warped aetheric smoke, light cone, perspective-squashed transmutation seal centered on vessel feet, and rising embers that dim when a vessel is sealed).
 
-Godot chrome avoids Unicode glyphs missing from `BillJilly.ttf` by mounting 24x24 `icon-*` sprites (`gui_agent.pxo`) via `UiAtlas.make_icon`, all 32 catalog skill icons (`skills/*.png`) exist on disk in Resurrect 64 + `#000000`, and every `btn-cta` plaque (`main_menu`, `hall`, `recap`) is sized at least 84px tall (`92px` for two-line Commence, `84px` for Run Again and demo Wishlist) over the 141x84 / 141x124 hover `btn-cta` 9-slice.
+## Palette and authored sprites
 
-**Environment hazards** are Resurrect 64 palette pools, not hard sprite cutouts. Web feathers authored `{theme}-hazard-*` frames (`env-blended-*` in `pixel-textures.ts`) and overlays `env-hazard-shader.ts`. Godot draws the same frames and feathers in `env_hazard.gdshader` (radial alpha + Bayer rim so pixels melt into the floor stamp), then mixes a liquid-only flow / bubble overlay snapped to the same Resurrect 64 lava (`#2e1815` `#9e2835` `#ea4f36` `#f79617` `#f9c22b`) / acid (`#239063` `#1ebc73` `#91db69` `#cdff82`) / ice (`#1e3a5f` `#4d9be6` `#8fd3ff`) ramps. Hurtbox radius and sim collision stay unchanged.
+Art palette is **Resurrect 64 + `#000000`** (`tools/pixelorama/resurrect-64.pal`). Authored PNGs live in `Godot/hermetic-rifts/assets/sprites/` ([sprites.md](../tech/sprites.md)). Entity bodies are spritesheets keyed by catalog id, never by biome.
 
-**Arena pillars** use a feet origin: collision circle sits on the sprite base (`originY = (frameH - radius) / frameH`). Y-sort with the player so standing north of / behind a pillar is occluded by the shaft.
+## Arena rendering and shaders
+
+- **Floor & Rim:** Circular arena (`arenaRadius: 2500`, `arenaRimThickness: 24`). Floor stamps cached `1024×1024` `FloorStamp.build_chunks` tiles using `4×` 64px base tiles per biome + ~12.5% rune accents, darkened per biome (`FloorStamp._darken_floor_color`) so entities, pickups, and hazards remain readable. Borders and `arena-rim-curved` / `arena-rim-strip` stay undarkened.
+- **Pillars & Y-sort:** Props use a feet origin (`(frameH - radius) / frameH`) and `WorldRoot.y_sort_enabled` so standing north of a pillar occludes the vessel behind the shaft.
+- **Environment hazards:** `UiAtlas.env_image("{theme}-hazard-*")` scaled to `radius * 2` and rendered with `env_hazard.gdshader` (radial + 4×4 Bayer feather rim + liquid-only flow/bubble overlay in Resurrect 64 lava/acid/ice ramps).
+- **Pixel shader suite (`assets/shaders/fx_pixel.gdshaderinc`):** Shares `FX_CELL_PX = 2.0` world-pixel snapping, binary 4×4 Bayer dither cuts, 5-stop Resurrect 64 ramps (`lut_sample`), and dither-erosion fadeouts:
+  - `vent_erupt.gdshader` (fissure telegraph + upward eruption plume, zero camera shake)
+  - `hazard_pool.gdshader` + `boss_geyser.gdshader` (boss telegraphs, puddles, frost prisons, cones, pillar-shadowed Absolute Zero Pulse, geyser splashes)
+  - `cleave_slash.gdshader` (cleaver windup fissures + impact crater and parabolic debris)
+  - `miasma_pool.gdshader` (acid, burn trail, frozen patch, and smoke cloud surfaces)
+  - `boss_shockwave.gdshader`, `skill_impact.gdshader`, `brimstone_line.gdshader`, `boss_laser.gdshader`, `tether.gdshader`
+  - `circle_cracks.gdshader` (7 arena-wide guiding fissures pulsing toward the Transmutation Circle and open Rifts)
+  - `boss_emerge.gdshader`, `rift_seal_tether.gdshader`, `obelisk_state.gdshader`, `portal_vortex.gdshader`, `volatile_explode.gdshader`, `entity_death.gdshader`
+  - `ambient_biome.gdshader` (camera-space ash/ember/snow/mist specks)
 
 ## Elites
 
-Elites spawn scaled up with one of two distinct affixes (no floor glyph; marked via dedicated shaders in `elite-affix-shader.ts`):
-
-- **Shielder** (blue outline): Distinct 1px azure outline around the entity silhouette (`#4d9be6` / `#8fd3ff` active, `#484a77` broken). Carries a regenerating Aether Shield (+30% max HP ward, recharges after 5s unharmed).
-- **Noxious** (green overlay): Caustic viridian shader overlay (`#1ebc73`, `#91db69`, `#239063`) with subtle animated pulse over the entire sprite. Inflicts contact slow and detonates into a 6s acid pool post-mortem.
-
-## VFX do the wow
-
-Hit spark, dash afterimage, death burst, ranged muzzle. Authored `web/public/sprites/fx/{id}.png` wins when present (projectiles face +X and rotate to velocity at native size). GPU `SpriteGPULayer` sparks stay the fallback (pooled, hide with alpha/scale 0). Windup telegraph is a Graphics line; skill zones may overlay an FX still or a dedicated shader (brimstone line, condemn tether, skill impact). Dash afterimages are faded player copies. Boss hazards and biome ambient are custom GLSL (`boss-shaders.ts`, `ambient-shader.ts`, `cinder-smoke-shader.ts`, `env-hazard-shader.ts`).
-
-## Production path
-
-1. Drop `web/public/sprites/entities/{id}.png` (horizontal frames). Optional `{id}.json` (compact anims with per-clip `frameRate`) names idle/walk/attack.
-2. Drop `web/public/sprites/items/{id}.png` and `skills/{id}.png` at 24px.
-3. Restart `bun run dev` (manifest watcher). Arena `flipX` for left.
-4. Eyes / floor stay procedural until those folders have PNGs. Drop `fx/{id}.png` to replace sparks / bolts for that id.
+Elites scale up slightly and render their active affix via shaders (`elite_outline.gdshader` / `elite_affix.gdshader`):
+- **Shielder:** 1px azure outline (`#4d9be6` / `#8fd3ff` active, `#484a77` broken) matching regenerating Aether Shield state.
+- **Noxious:** Caustic viridian animated overlay (`#1ebc73`, `#91db69`, `#239063`).
+- **Burn:** Ember/flame silhouette accent + `miasma_pool` burn trails along movement.
+- **Chain Lightning:** Galvanic charge accent + `lightning_telegraph.gdshader` / `lightning_bolt.gdshader` arc telegraphs and strikes.

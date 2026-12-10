@@ -2,11 +2,11 @@
 type: decision
 id: "0008"
 date: 2026-11-17
-status: accepted
+status: superseded
 updated: 2026-12-10
 tags: [clients, agents]
 supersedes:
-superseded_by:
+superseded_by: "0015"
 ---
 
 # Default implementation is Godot
